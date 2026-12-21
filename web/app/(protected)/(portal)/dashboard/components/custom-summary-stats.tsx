@@ -2,12 +2,14 @@
 
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { useDashboardSummaryStore } from '@/stores/dashboard-summary-store';
 import { useDeviceStatusStore } from '@/stores/device-status-store';
 
-import { useDashboardSummaryStream } from '../events/use-dashboard-summary-stream';
 import { toSummaryStats } from '../lib/summary-stats';
 
-import type { DashboardSummary, SummaryStat } from '../types/dashboard';
+import type { DashboardSummary } from '@/types/dashboard-summary';
+
+import type { SummaryStat } from '../types/dashboard';
 
 type CustomSummaryStatsProps = {
   initialSummary: DashboardSummary;
@@ -19,7 +21,7 @@ const TONE_CLASS = {
 } as const satisfies Record<NonNullable<SummaryStat['tone']>, string>;
 
 const CustomSummaryStats = ({ initialSummary }: CustomSummaryStatsProps) => {
-  const summary = useDashboardSummaryStream(initialSummary);
+  const summary = useDashboardSummaryStore((state) => state.summary) ?? initialSummary;
   const status = useDeviceStatusStore((state) => state.status);
   const connection = useDeviceStatusStore((state) => state.connections.water_sensors);
   const alerts = useDeviceStatusStore((state) => state.waterAlerts);

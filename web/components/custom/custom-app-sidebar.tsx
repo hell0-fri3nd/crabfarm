@@ -11,8 +11,10 @@ import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { toInitials } from '@/lib/format';
+import { toFeedingStatus } from '@/lib/next-feed';
 import { DASHBOARD_HREF, PROFILE_NAV_ITEM, isActivePath, toAlertLabel, toNavGroups } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
+import { useDashboardSummaryStore } from '@/stores/dashboard-summary-store';
 import { useDashboardAlertCount } from '@/stores/device-status-store';
 import { useUiStore } from '@/stores/ui-store';
 
@@ -21,7 +23,6 @@ import type { ReactNode } from 'react';
 type CustomAppSidebarProps = {
   user?: { name: string; role: string; roleLabel: string };
   alertCount: number;
-  feeding: { isOn: boolean; nextFeedLabel: string };
 };
 
 const NAV_LINK_CLASS = cn(
@@ -49,9 +50,10 @@ const CustomRailTooltip = ({ label, isEnabled, children }: CustomRailTooltipProp
   </Tooltip>
 );
 
-const CustomAppSidebar = ({ user, alertCount: otherAlertCount, feeding }: CustomAppSidebarProps) => {
+const CustomAppSidebar = ({ user, alertCount: otherAlertCount }: CustomAppSidebarProps) => {
   const pathname = usePathname();
   const alertCount = useDashboardAlertCount(otherAlertCount);
+  const feeding = toFeedingStatus(useDashboardSummaryStore((state) => state.summary)?.next_feed);
   const isCollapsed = useUiStore((state) => state.isSidebarCollapsed);
   const toggleSidebar = useUiStore((state) => state.toggleSidebar);
   const toggleLabel = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
@@ -158,10 +160,10 @@ const CustomAppSidebar = ({ user, alertCount: otherAlertCount, feeding }: Custom
 
       <div className="shrink-0 px-1.5 pt-4 pb-6 sidebar-full:px-4 sidebar-icons:px-3">
         <CustomRailTooltip
-          label={`${feeding.isOn ? 'Feeding on' : 'Feeding off'} · Next feed ${feeding.nextFeedLabel}`}
+          label={`${feeding.title} · ${feeding.detail}`}
           isEnabled={isCollapsed}
         >
-          <CustomFeedingStatus isOn={feeding.isOn} nextFeedLabel={feeding.nextFeedLabel} />
+          <CustomFeedingStatus status={feeding} />
         </CustomRailTooltip>
       </div>
     </aside>

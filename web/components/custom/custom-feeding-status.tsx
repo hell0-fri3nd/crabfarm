@@ -2,14 +2,15 @@ import Link from 'next/link';
 
 import { cn } from '@/lib/utils';
 
+import type { FeedingStatus } from '@/lib/next-feed';
+
 import type { ComponentProps } from 'react';
 
 type CustomFeedingStatusProps = Omit<ComponentProps<typeof Link>, 'href' | 'children'> & {
-  isOn: boolean;
-  nextFeedLabel: string;
+  status: FeedingStatus;
 };
 
-const CustomFeedingStatus = ({ isOn, nextFeedLabel, className, ...props }: CustomFeedingStatusProps) => (
+const CustomFeedingStatus = ({ status: { isOn, title, detail }, className, ...props }: CustomFeedingStatusProps) => (
   <Link
     {...props}
     href="/feeding"
@@ -27,8 +28,8 @@ const CustomFeedingStatus = ({ isOn, nextFeedLabel, className, ...props }: Custo
       )}
     />
     <span className="sr-only sidebar-full:not-sr-only sidebar-full:flex sidebar-full:min-w-0 sidebar-full:flex-col">
-      <span className="text-sm font-semibold">{isOn ? 'Feeding on' : 'Feeding off'}</span>
-      <span className="text-xs text-sidebar-foreground/70">Next feed {nextFeedLabel}</span>
+      <span className="text-sm font-semibold">{title}</span>
+      <span className="text-xs text-sidebar-foreground/70">{detail}</span>
     </span>
   </Link>
 );

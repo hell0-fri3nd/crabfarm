@@ -1,11 +1,11 @@
+import { toNextFeedParts } from '@/lib/next-feed';
 import { sensorKindSchema } from '@/types/sensor';
 
 import type { StreamStatus } from '@/events/use-event-stream';
+import type { DashboardSummary, NextFeed } from '@/types/dashboard-summary';
 import type { DeviceAlert, DeviceConnection } from '@/types/device';
 
-import type { DashboardSummary, SummaryStat } from '../types/dashboard';
-
-type NextFeed = NonNullable<DashboardSummary['next_feed']>;
+import type { SummaryStat } from '../types/dashboard';
 
 type WaterHealth = {
   status: StreamStatus;
@@ -29,19 +29,11 @@ const toWaterStat = ({ status, connection, alerts }: WaterHealth): SummaryStat =
   };
 };
 
-const toDayNote = (dayOffset: number) => {
-  if (dayOffset === 0) return '';
-  return dayOffset === 1 ? ' tomorrow' : ` in ${dayOffset} days`;
-};
-
 const toNextFeedStat = (nextFeed: NextFeed | null): Pick<SummaryStat, 'value' | 'unit'> => {
   if (!nextFeed) return { value: 'None', unit: 'scheduled' };
 
-  const [hours = 0, minutes = 0] = nextFeed.feed_time.split(':').map(Number);
-  return {
-    value: `${hours % 12 || 12}:${String(minutes).padStart(2, '0')}`,
-    unit: `${hours < 12 ? 'AM' : 'PM'}${toDayNote(nextFeed.day_offset)}`,
-  };
+  const { time, period, dayNote } = toNextFeedParts(nextFeed);
+  return { value: time, unit: `${period}${dayNote}` };
 };
 
 export const toSummaryStats = (
