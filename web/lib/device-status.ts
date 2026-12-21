@@ -13,6 +13,7 @@ type DeviceSummary = {
 const DEVICE_LABELS = {
   scale: 'Scale',
   water_sensors: 'Water sensors',
+  feeder: 'Feeder',
 } as const satisfies Record<DeviceName, string>;
 
 const CHECKING: DeviceSummary = { label: 'Checking devices…', tone: 'muted' };

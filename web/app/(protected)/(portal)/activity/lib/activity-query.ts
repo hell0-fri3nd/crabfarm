@@ -31,7 +31,14 @@ export const ACTIONS_BY_TYPE = {
   batches: ['batch.create'],
   stickers: ['crab.sticker_download'],
   users: ['user.create', 'user.update', 'user.deactivate', 'user.reactivate', 'user.reset_credentials'],
-  devices: ['scale.connected', 'scale.disconnected', 'water_sensor.connected', 'water_sensor.disconnected'],
+  devices: [
+    'scale.connected',
+    'scale.disconnected',
+    'water_sensor.connected',
+    'water_sensor.disconnected',
+    'feeder.connected',
+    'feeder.disconnected',
+  ],
   security: ['auth.role_denied', 'auth.access_token_rejected', 'auth.refresh_token_rejected'],
 } as const satisfies Record<ActivityType, readonly string[]>;
 
@@ -82,6 +89,8 @@ const SIMPLE_EVENTS: Record<string, string> = {
   'scale.disconnected': 'Crab scale not connected',
   'water_sensor.connected': 'Water sensors connected',
   'water_sensor.disconnected': 'Water sensors not connected',
+  'feeder.connected': 'Feeder connected',
+  'feeder.disconnected': 'Feeder not connected',
 };
 
 const TARGET_EVENTS: Record<string, string> = {

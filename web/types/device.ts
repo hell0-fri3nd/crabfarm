@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { sensorKindSchema, sensorStatusSchema } from '@/types/sensor';
 
-export const deviceNameSchema = z.enum(['scale', 'water_sensors']);
+export const deviceNameSchema = z.enum(['scale', 'water_sensors', 'feeder']);
 export type DeviceName = z.infer<typeof deviceNameSchema>;
 
 export type DeviceConnection = 'checking' | 'connected' | 'disconnected';

@@ -68,3 +68,22 @@ export type FeedTarget = {
   label: string;
   cageIds: string[];
 };
+
+export const feedInputSchema = z.object({
+  cage_ids: z.array(z.uuid()).min(1).max(100),
+});
+export type FeedInput = z.infer<typeof feedInputSchema>;
+
+export const feedSchema = z.object({
+  command: z.string(),
+  cage_names: z.array(z.string()),
+  sent_at: z.string(),
+});
+export type Feed = z.infer<typeof feedSchema>;
+
+export const feedStatusEventSchema = z.object({
+  cage_name: z.string().nullable(),
+  status: z.enum(['completed', 'invalid_command']),
+  received_at: z.string(),
+});
+export type FeedStatusEvent = z.infer<typeof feedStatusEventSchema>;

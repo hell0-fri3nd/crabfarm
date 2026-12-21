@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { CircleX } from 'lucide-react';
 
 import CustomEmptyState from '@/components/custom/custom-empty-state';
@@ -10,8 +10,9 @@ import { notify } from '@/lib/notify';
 
 import CustomCageGroupCard from './custom-cage-group-card';
 import CustomFeedConfirmDialog from './custom-feed-confirm-dialog';
+import { useCageFeeding } from './use-cage-feeding';
 import { setCageActive } from '../actions/set-cage-active';
-import { formatClock, toCageGroups } from '../lib/feeding-format';
+import { toCageGroups } from '../lib/feeding-format';
 
 import type { Cage, FeedTarget } from '../types/feeding';
 
@@ -19,20 +20,11 @@ type CustomFeedingBoardProps = {
   initialCages: Cage[];
 };
 
-const DEVICE_CONFIRM_MS = 1500;
-
 const CustomFeedingBoard = ({ initialCages }: CustomFeedingBoardProps) => {
   const [cages, setCages] = useState(initialCages);
-  const [feedingIds, setFeedingIds] = useState<string[]>([]);
   const [savingIds, setSavingIds] = useState<string[]>([]);
-  const [fedLabels, setFedLabels] = useState<Record<string, string>>({});
   const [feedTarget, setFeedTarget] = useState<FeedTarget | null>(null);
-  const timers = useRef(new Set<number>());
-
-  useEffect(() => {
-    const activeTimers = timers.current;
-    return () => activeTimers.forEach((timer) => window.clearTimeout(timer));
-  }, []);
+  const { feedingIds, fedLabels, feed } = useCageFeeding(cages);
 
   const groups = toCageGroups(cages);
   const scheduledCount = cages.filter(({ is_active }) => is_active).length;
@@ -65,21 +57,8 @@ const CustomFeedingBoard = ({ initialCages }: CustomFeedingBoardProps) => {
 
   const handleConfirmFeed = () => {
     if (!feedTarget) return;
-    const { label, cageIds } = feedTarget;
     setFeedTarget(null);
-    setFeedingIds((current) => [...current, ...cageIds]);
-
-    // Simulated dispenser confirmation; "Fed" only shows once the device reports back
-    const timer = window.setTimeout(() => {
-      timers.current.delete(timer);
-      const fedAt = formatClock(new Date());
-      setFedLabels((current) => ({ ...current, ...Object.fromEntries(cageIds.map((id) => [id, fedAt])) }));
-      setFeedingIds((current) => current.filter((id) => !cageIds.includes(id)));
-      notify.success(`${label} fed`, {
-        description: `${fedAt} · one portion${cageIds.length > 1 ? ` in each of ${cageIds.length} cages` : ''}`,
-      });
-    }, DEVICE_CONFIRM_MS);
-    timers.current.add(timer);
+    void feed(feedTarget);
   };
 
   return (

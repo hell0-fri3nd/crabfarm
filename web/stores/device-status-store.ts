@@ -29,7 +29,7 @@ type DeviceStatusState = {
 
 export const useDeviceStatusStore = create<DeviceStatusState>((set) => ({
   status: 'connecting',
-  connections: { scale: 'checking', water_sensors: 'checking' },
+  connections: { scale: 'checking', water_sensors: 'checking', feeder: 'checking' },
   waterAlerts: [],
   acknowledgedAlertIds: [],
   setStatus: (status) => set({ status }),
