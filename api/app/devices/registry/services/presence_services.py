@@ -24,6 +24,7 @@ class DeviceAudit:
 DEVICE_AUDITS: dict[DeviceName, DeviceAudit] = {
     "scale": DeviceAudit("scale.connected", "scale.disconnected", "Crab scale"),
     "water_sensors": DeviceAudit("water_sensor.connected", "water_sensor.disconnected", "Water sensors"),
+    "feeder": DeviceAudit("feeder.connected", "feeder.disconnected", "Feeder"),
 }
 
 

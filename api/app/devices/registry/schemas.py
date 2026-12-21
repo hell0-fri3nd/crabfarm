@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict
 
 from app.devices.water_sensors import WaterSensorName, WaterSensorStatus
 
-type DeviceName = Literal["scale", "water_sensors"]
+type DeviceName = Literal["scale", "water_sensors", "feeder"]
 
 
 class DeviceAlert(BaseModel):

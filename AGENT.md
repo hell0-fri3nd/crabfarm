@@ -27,7 +27,7 @@ Rules:
 | File | What it decides |
 |---|---|
 | `context/01-project-overview.md` | Product overview (not configured yet) |
-| `api/context/01-architecture.md` | Modular monolith, domains/resources, layer rules, RabbitMQ/MQTT topology, SSE, live-detection WebSocket (YOLO in the API, ticket auth, ADR-0003), worker (forecasts), LangGraph assistant (DeepInfra, in-memory, no history) |
+| `api/context/01-architecture.md` | Modular monolith, domains/resources, layer rules, RabbitMQ/MQTT topology (incl. the feeder's plain-text command), SSE, live-detection WebSocket (YOLO in the API, ticket auth, ADR-0003), worker (forecasts, scheduled feeding), LangGraph assistant (DeepInfra, in-memory, no history) |
 | `api/context/02-api-design.md` | REST resources, methods, status codes, `{success, message, code, details}` envelope, error shape, Pydantic validation, endpoint catalog |
 | `api/context/03-coding-rules.md` | Python style: file-first layers, class-based schemas/services/dependencies, naming, Pythonic sugar, dunders, comments |
 | `api/context/04-schema.md` + `schema.dbml` | Postgres schema-per-module, SQL naming, normalization, **no cross-module FKs**, known drift, migration rules |
@@ -71,7 +71,7 @@ docker compose up -d postgre_db rabbitmq
 poetry install
 poetry run alembic upgrade head
 poetry run uvicorn app.main:app --reload --reload-dir . --reload-dir .. --reload-include .env --timeout-graceful-shutdown 3   # also reloads on root .env edits (needs watchfiles, a dev dependency); without the timeout, an open SSE stream blocks every reload
-poetry run python -m app.worker   # 24/7 jobs: 30-minute water sensor logs, connect/disconnect audit for every device
+poetry run python -m app.worker   # 24/7 jobs: 30-minute water sensor logs, connect/disconnect audit for every device, scheduled feeding
 poetry run alembic revision --autogenerate -m "<verb> <what>"   # then review the file (api/context/04 §7)
 poetry run python -m ml.train_growth_model     # first growth model: trains and promotes without the gate
 poetry run python -m ml.retrain_growth_model   # gated retrain (schedule it weekly; ADR-0004)

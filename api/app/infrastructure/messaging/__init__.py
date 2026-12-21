@@ -1,7 +1,9 @@
 from .client import RabbitClient
-from .publisher import publish
+from .publisher import publish, send_to_device
 from .topics import (
     AMQ_TOPIC,
+    CRAB_FEEDER_COMMAND,
+    CRAB_FEEDER_STATUS,
     CRAB_SCALES,
     CRAB_SENSORS,
     EVENTS_EXCHANGE,
@@ -14,7 +16,10 @@ from .topics import (
 __all__ = [
     "RabbitClient",
     "publish",
+    "send_to_device",
     "AMQ_TOPIC",
+    "CRAB_FEEDER_COMMAND",
+    "CRAB_FEEDER_STATUS",
     "CRAB_SCALES",
     "CRAB_SENSORS",
     "EVENTS_EXCHANGE",

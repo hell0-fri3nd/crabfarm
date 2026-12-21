@@ -260,4 +260,12 @@ void loop() {
     }
 
     mqttClient.loop();
+
+    // Heartbeat every 2 seconds, so the app knows the feeder is connected
+    unsigned long currentMillis = millis();
+
+    if (currentMillis - previousMillis >= PUBLISH_INTERVAL) {
+        previousMillis = currentMillis;
+        rabbitMQSending("PING", "", "ONLINE");
+    }
 }

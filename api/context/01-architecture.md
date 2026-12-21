@@ -45,12 +45,23 @@ Built today: the water sensors (ESP32) publish MQTT crab/sensor {"temperature", 
 which emits water_sensor.reading {device_id: null, temperature_c, ph, salinity_ppt, ammonia_mg_l, turbidity_ntu, do_mg_l,
 statuses (normal | warning | danger per sensor), received_at (stamped by the API)}, and the Dashboard's Water now tiles fill
 live from it. The stream stores nothing; the worker keeps the history (§10). Thresholds come from the root .env (WATER_THRESHOLD_<SENSOR>, defaults in core/config.py), read by the API and the worker in devices/water_sensors/thresholds.py; the web gets them from GET /water-sensors/thresholds.
-Device presence: devices/registry serves GET /devices/stream, which emits device.status {device: scale | water_sensors, seen_at, alerts: water sensors reading warning or danger}
+Device presence: devices/registry serves GET /devices/stream, which emits device.status {device: scale | water_sensors | feeder, seen_at, alerts: water sensors reading warning or danger}
 at most every 2 s per device while that device sends valid messages. Devices have no presence signal, so the web's top bar
 treats 10 s of silence as not connected.
 
 CONTROL COMMANDS
-Next.js ──POST──▶ FastAPI POST /devices/{id}/commands ──AMQP──▶ RabbitMQ ──MQTT──▶ Device runs command
+Next.js ──POST──▶ FastAPI POST /devices/{id}/commands ──AMQP──▶ RabbitMQ ──MQTT──▶ Device runs command   (planned, generic)
+Built today, the feeder (ESP8266, arduino/feeder/feeder.ino, one device, no device id):
+Next.js ──POST {cage_ids}──▶ FastAPI POST /feeds ──AMQP crab.feeder.command (amq.topic, mandatory)──▶ MQTT crab/feeder/command ──▶ feeder
+worker scheduled feeder (at each schedule's time) ──────────────▲
+feeder ──MQTT crab/feeder/status {"command","feeder","status"} per cage──▶ StreamHub (crab.feeder.status) ──▶ GET /feeds/stream ──SSE feed.status──▶ Next.js
+The command is the feeder's own plain-text format, not JSON: A1, a group A, groups ABCE, ALL, and "!" plus comma-separated
+cages to skip (AB!A3,B2). devices/feeding FeederCommand builds it from cage names; only A1…E5 are on the feeder. The publish is
+mandatory and not persistent: RabbitMQ returns it when no MQTT client is subscribed (the feeder connects with a clean session,
+so its subscription goes when it does), and the API answers 409 feeder_offline instead of a command that runs later. The feeder
+also publishes {"command":"PING","feeder":"","status":"ONLINE"} on crab/feeder/status every 2 s, its heartbeat: devices/registry
+counts it (and every reply) as the feeder being connected, and /feeds/stream drops it. A dropped Wi-Fi link still routes commands
+until RabbitMQ's MQTT keepalive (about 22 s) closes it, which is why the web waits for each cage's reply before showing Fed.
 
 LIVE DETECTION (browser webcam, no broker; ADR-0003, docs/yolo/README.md)
 Next.js Server Action ──BFF──▶ FastAPI POST /detections/tickets ──▶ 30 s single-use ticket
@@ -88,11 +99,13 @@ The RabbitMQ MQTT plugin maps MQTT topics onto the `amq.topic` exchange and turn
 | Water sensors (today, one device, no device id) | `crab/sensor` | `crab.sensor` (`CRAB_SENSORS`) | `amq.topic` |
 | Device commands | `farm/{device_id}/cmd` | `farm.{device_id}.cmd` | `amq.topic` |
 | Device ack/status | `farm/{device_id}/status` | `farm.{device_id}.status` | `amq.topic` |
+| Feeder command (today, one feeder, plain text) | `crab/feeder/command` | `crab.feeder.command` (`CRAB_FEEDER_COMMAND`) | `amq.topic` |
+| Feeder reply, one per cage fed | `crab/feeder/status` | `crab.feeder.status` (`CRAB_FEEDER_STATUS`) | `amq.topic` |
 | Forecast request | — | `worker.forecast.run` | `crabfarm.events` (topic) |
 | Forecast finished | — | `forecast.completed.{batch_id}` | `crabfarm.events` (topic) |
 
 - Routing keys, exchange names and queue names are constants in `app/infrastructure/messaging/topics.py`. Never write them as string literals anywhere else.
-- Every message body is JSON and is validated against a Pydantic schema on both publish and consume.
+- Every message body is JSON and is validated against a Pydantic schema on both publish and consume. The one exception is the feeder's command, plain text built by `FeederCommand` from validated cage names, because that's the format the device reads.
 
 ## 4. Folder Layout
 
@@ -122,7 +135,7 @@ api/app/
 │   ├── api.py
 │   ├── scales/             # GET /scales/stream: the crab scale's live weight (built, live only, no tables)
 │   ├── water_sensors/      # GET /water-sensors/stream (live readings), /water-sensors/logs (saved every 30 min), thresholds
-│   ├── feeding/            # /cages (list, in or out of schedules) and /schedules (list, create, on/off, delete, restore) built; the APScheduler worker job planned, ADR-0006
+│   ├── feeding/            # /cages (list, in or out of schedules), /schedules (list, create, on/off, delete, restore), /feeds (Feed now + feed.status stream) and ScheduleRunServices for the worker, ADR-0006
 │   └── registry/           # GET /devices/stream: which devices are sending, connection audit (built, no tables); device registry and commands planned
 ├── artificial_intelligence/
 │   ├── api.py
@@ -141,7 +154,7 @@ api/app/
 └── worker/
     ├── __main__.py         # python -m app.worker
     ├── runner.py           # starts/stops jobs, handles signals
-    └── jobs/               # device_presence_monitor.py, water_sensor_monitor.py (built), growth_forecast.py (planned)
+    └── jobs/               # device_presence_monitor.py, water_sensor_monitor.py, scheduled_feeder.py (built), growth_forecast.py (planned)
 
 api/ml/                     # OUTSIDE app/: offline training only, never imported by app/
 ├── train_growth_model.py   # trains on every crab and promotes WITHOUT the gate (first model, manual override)
@@ -274,10 +287,11 @@ Browser frames have to go up and per-frame results come back, so detection uses 
 ## 10. Worker
 
 - Separate process: `python -m app.worker`. Same settings and codebase, no FastAPI.
-- **Device presence monitor (`jobs/device_presence_monitor.py`), runs 24/7:** audits only connection changes for every device in `devices.registry.DEVICES`, by `actor_type = SYSTEM`, `service = worker`: `scale.connected` / `scale.disconnected` and `water_sensor.connected` / `water_sensor.disconnected` (no valid message for `device_offline_seconds`, 30). It reads each device's last audited state at startup so restarts don't repeat it.
+- **Device presence monitor (`jobs/device_presence_monitor.py`), runs 24/7:** audits only connection changes for every device in `devices.registry.DEVICES`, by `actor_type = SYSTEM`, `service = worker`: `scale.connected` / `scale.disconnected`, `water_sensor.connected` / `water_sensor.disconnected` and `feeder.connected` / `feeder.disconnected` (no valid message for `device_offline_seconds`, 30). It reads each device's last audited state at startup so restarts don't repeat it.
 - **Water sensor monitor (`jobs/water_sensor_monitor.py`), runs 24/7 and doesn't depend on the web app:** an exclusive queue bound to `crab.sensor` keeps only the latest valid reading.
   - **Logs:** once per `water_sensor_log_interval_minutes` (30) slot on the clock (:00 and :30), it saves all six sensors with their status to `devices.water_sensor_logs`. A slot with no current reading is saved when the sensors return within it, otherwise it stays empty. The unique `(sensor, slot_at)` makes a restart harmless.
   - Normal, warning and danger are not audited, because the logs already record them.
+- **Scheduled feeder (`jobs/scheduled_feeder.py`), runs 24/7 (ADR-0006):** every `feeding_check_seconds` (15) it asks `ScheduleRunServices.due()` for enabled, non-deleted schedules whose farm-clock time today has passed by less than `feeding_run_grace_minutes` (10) on one of their days and that have no `schedule_runs` row for today. For each it claims the run (`INSERT … ON CONFLICT DO NOTHING` on `(schedule_id, run_date)`), reads the active cages in its groups, sends `FeederCommand.build(...)` on `crab.feeder.command`, and records the status (`sent`, `feeder_offline`, `no_active_cages`, `failed`) plus a `schedule.run` audit event by `SYSTEM` (`FAILURE`/`WARNING` when the feeder is offline). A claimed run is never retried, because a retry could feed twice. A plain loop, not APScheduler: the claim already does what a job store would, and it reuses `SCHEDULE_WEEKDAYS`.
 - RabbitMQ or PostgreSQL being down restarts the jobs after 5 s.
 - The worker never exposes HTTP.
 - **Detection is not a worker job** ([ADR-0003](../../docs/adr/0003-live-object-detection-over-websocket.md)). Frames come from the browser webcam over the WebSocket (§8), and the **API process** loads YOLO once in `lifespan` through `infrastructure/vision.YoloDetector`.
@@ -397,7 +411,7 @@ Predicts **carapace width and weight for each of the next 7 days**, based on the
 
 ## 14. Configuration
 
-- All settings live in `core/config.py` (`Settings`, pydantic-settings, `.env`). This includes DB URI, JWT, RabbitMQ URL, exchange names, YOLO (`yolo_weights`, `yolo_weights_dir`, `yolo_classes`, `yolo_image_size`, `yolo_confidence`, `yolo_device`, `yolo_threads`), detection (`detection_ticket_seconds`, `detection_auth_timeout_seconds`, `detection_max_frame_bytes`, `detection_max_sessions`, `detection_ticket_rate_limit`, `detection_allowed_origins`, `detection_sticker_mm`, `detection_camera_distance_mm`, `detection_camera_fov_deg`, `detection_width_offset_mm`), DeepInfra settings (`deepinfra_api_key`, `deepinfra_base_url`, and model IDs for each purpose), and forecast settings (`forecast_model_dir`, `forecast_history_days=14`, `forecast_horizon_days=7`, `forecast_min_logged_days=5`, `forecast_reload_seconds=60`, `forecast_retrain_min_new_days=20`, `forecast_retrain_min_scored_crabs=3`, `forecast_keep_models=5`, `forecast_training_timeout_minutes=30`).
+- All settings live in `core/config.py` (`Settings`, pydantic-settings, `.env`). This includes DB URI, JWT, RabbitMQ URL, exchange names, YOLO (`yolo_weights`, `yolo_weights_dir`, `yolo_classes`, `yolo_image_size`, `yolo_confidence`, `yolo_device`, `yolo_threads`), detection (`detection_ticket_seconds`, `detection_auth_timeout_seconds`, `detection_max_frame_bytes`, `detection_max_sessions`, `detection_ticket_rate_limit`, `detection_allowed_origins`, `detection_sticker_mm`, `detection_camera_distance_mm`, `detection_camera_fov_deg`, `detection_width_offset_mm`), DeepInfra settings (`deepinfra_api_key`, `deepinfra_base_url`, and model IDs for each purpose), feeding settings (`feeding_run_grace_minutes=10`, `feeding_check_seconds=15`), and forecast settings (`forecast_model_dir`, `forecast_history_days=14`, `forecast_horizon_days=7`, `forecast_min_logged_days=5`, `forecast_reload_seconds=60`, `forecast_retrain_min_new_days=20`, `forecast_retrain_min_scored_crabs=3`, `forecast_keep_models=5`, `forecast_training_timeout_minutes=30`).
 - Long-lived clients (AMQP connection, SSE hub, YOLO detector, in-memory checkpointer + compiled graph) are created in the FastAPI `lifespan` and closed on shutdown. Don't create them at import time.
 - **Docker:** `api/Dockerfile` builds one image for three compose services. `migrate` runs `alembic upgrade head` and exits (it changes nothing when the database is current), and `api` and `worker` start only after it succeeds. New migrations ship in the image, so they apply on the next `docker compose up --build`. `api` runs a single uvicorn process (§8, §11) and isn't published: only nginx is, and it reaches the web app alone. Compose overrides the database and RabbitMQ hosts from the root `.env`, turns `RABBITMQ_ENABLED` on and allows `WEB_ORIGIN` and `https://localhost:<WEB_PORT>` for detection. `ml/models` is the `ml_models` volume, so a new volume has no growth model until `docker compose run --rm api python -m ml.train_growth_model`.
 

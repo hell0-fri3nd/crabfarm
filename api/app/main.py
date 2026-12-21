@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from app.core import settings, register_exception_handlers
 
 from app.infrastructure.messaging import (
+    CRAB_FEEDER_STATUS,
     CRAB_SCALES,
     CRAB_SENSORS,
     FORECAST_EVENTS, 
@@ -43,7 +44,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             hub = StreamHub(
                 broker,
                 bindings=[SYSTEM_EVENTS, FORECAST_EVENTS],
-                device_bindings=[CRAB_SCALES, CRAB_SENSORS],
+                device_bindings=[CRAB_SCALES, CRAB_SENSORS, CRAB_FEEDER_STATUS],
             )
             await hub.start()
             app.state.broker, app.state.hub = broker, hub

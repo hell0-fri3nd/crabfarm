@@ -6,7 +6,11 @@ from aio_pika.exceptions import AMQPError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.infrastructure.messaging import RabbitClient
-from .jobs import DevicePresenceMonitor, WaterSensorMonitor
+from .jobs import (
+    DevicePresenceMonitor,
+    ScheduledFeeder,
+    WaterSensorMonitor,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +38,7 @@ async def run_worker() -> None:
             async with asyncio.TaskGroup() as jobs:
                 jobs.create_task(DevicePresenceMonitor(broker).run(stop))
                 jobs.create_task(WaterSensorMonitor(broker).run(stop))
+                jobs.create_task(ScheduledFeeder(broker).run(stop))
         except* (AMQPError, OSError, SQLAlchemyError):
             logger.exception("Worker lost a dependency; retrying in %s s", RESTART_DELAY_SECONDS)
             await __wait_or_stop(stop, RESTART_DELAY_SECONDS)

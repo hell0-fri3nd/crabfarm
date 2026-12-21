@@ -92,6 +92,9 @@ class Settings(BaseSettings):
     forecast_training_timeout_minutes: int = Field(default=30, ge=1)
     forecast_status_poll_seconds: float = Field(default=5, gt=0)
     dashboard_poll_seconds: float = Field(default=3, gt=0)
+    # A schedule still runs this long after its time (a worker restart), never later, so a late feed can't surprise anyone
+    feeding_run_grace_minutes: int = Field(default=10, ge=1, le=60)
+    feeding_check_seconds: float = Field(default=15, gt=0, le=60)
     forecast_status_refresh_seconds: float = Field(default=60, gt=0)
 
     water_threshold_temperature: SensorThresholdConfig = SensorThresholdConfig(

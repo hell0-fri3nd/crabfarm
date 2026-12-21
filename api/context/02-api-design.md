@@ -211,7 +211,7 @@ Used for device commands and forecast runs.
 |---|---|
 | Path | `GET /<resource>/stream`, filtered by query params (`?device_id=`, `?batch_id=`) |
 | Response | `200`, `Content-Type: text/event-stream`, `Cache-Control: no-cache` |
-| Event name | `event: <resource>.<event>`, e.g. `scale.reading`, `water_sensor.reading`, `device.status`, `forecast.model` |
+| Event name | `event: <resource>.<event>`, e.g. `scale.reading`, `water_sensor.reading`, `device.status`, `forecast.model`, `feed.status` |
 | Data | One JSON object per event, validated by a `*Event` schema |
 | Heartbeat | `: ping` comment every 15 s |
 | Errors before streaming | Normal `401`/`403`/`404` JSON. After the stream starts, send `event: error` and close. |
@@ -262,7 +262,7 @@ Endpoints name their allowed roles with the aliases from `app.core` (01 §13):
 |---|---|---|
 | `DeveloperOnly` | `DEVELOPER` | nothing yet |
 | `DeveloperOrAdmin` | `DEVELOPER`, `ADMIN` (the farm admin) | every `/users` endpoint, `POST /batches`, `POST /schedules`, `DELETE /schedules/{schedule_id}`, `POST /schedules/{schedule_id}/restore` |
-| `AnyRole` | every role | `GET /batches`, `GET /cages`, `PATCH /cages/{cage_id}`, `GET /schedules`, `PATCH /schedules/{schedule_id}`, crabs (including `POST /crabs/sticker-downloads`), logs, `GET /audit-events` (rows scoped by role in the service) |
+| `AnyRole` | every role | `GET /batches`, `GET /cages`, `PATCH /cages/{cage_id}`, `POST /feeds`, `GET /schedules`, `PATCH /schedules/{schedule_id}`, crabs (including `POST /crabs/sticker-downloads`), logs, `GET /audit-events` (rows scoped by role in the service) |
 
 `/events/stream` only needs a signed-in user (router-level `get_current_user`).
 
@@ -315,12 +315,14 @@ User management is for `DEVELOPER` and `ADMIN`, not `STAFF`. Creating, editing, 
 | PATCH | `/schedules/{schedule_id}` (`AnyRole`; any of `{name, feed_time, days, group_codes, is_enabled}`, at least one, with the same rules as create. Every role may send `is_enabled` alone; the other fields need DEVELOPER or ADMIN, checked in the service; audited as `schedule.update` with before and after) | 200 `SCHEDULE_UPDATED` (the schedule) | 403 `schedule_edit_forbidden` (`body`), 404 `schedule_not_found` (`path.schedule_id`, also for a deleted schedule), 404 `schedule_group_not_found` (`group_codes`), 422 |
 | DELETE | `/schedules/{schedule_id}` (`DeveloperOrAdmin`; soft delete; audited as `schedule.delete`) | 200 `SCHEDULE_DELETED` | 403 `STAFF`, 404 `schedule_not_found` |
 | POST | `/schedules/{schedule_id}/restore` (`DeveloperOrAdmin`, no body; undoes a delete, idempotent; audited as `schedule.restore`) | 200 `SCHEDULE_RESTORED` (the schedule) | 403 `STAFF`, 404 `schedule_not_found` |
+| POST | `/feeds` (`AnyRole`; `{cage_ids[1–100]}`, repeats merged; Feed now and Feed group; audited as `feed.create` with the command and cage names) | 202 `FEED_SENT` (`{command, cage_names, sent_at}`: the feeder got the command; each cage confirms later on `/feeds/stream`) | 400 `feed_cage_not_on_feeder` (`cage_ids`): only A1–E5 are on the feeder, 404 `feed_cage_not_found` (`cage_ids`), 409 `feeder_offline` (`body`): no feeder subscribed, nothing was fed, 503 broker off (`Retry-After: 30`), 500 |
+| GET | `/feeds/stream` (every role) | 200 SSE `feed.status` (`{cage_name, status: completed \| invalid_command, received_at}`: one per cage the feeder fed, from Feed now or a schedule; `cage_name` is null on `invalid_command`), ends at the access token's expiry | 503 broker off or unreachable (`Retry-After`) |
 | GET | `/devices` | 200 | — |
 | POST | `/devices` | 201 | 409 device id exists |
 | GET / PATCH / DELETE | `/devices/{device_id}` | 200 | 404 |
 | POST | `/devices/{device_id}/commands` | 202 `COMMAND_ACCEPTED` | 404, 400 command not allowed for device, 409 device offline, 503 broker |
 | GET | `/devices/{device_id}/commands/{command_id}` | 200 status | 404 |
-| GET | `/devices/stream` (every role) | 200 SSE `device.status` (`{device: scale \| water_sensors, seen_at, alerts: [{sensor, status, value, normal_range}]}`, `alerts` listing water sensors at warning or danger, at most every 2 s per device while it sends valid messages), ends at the access token's expiry | 503 broker off or unreachable (`Retry-After`) |
+| GET | `/devices/stream` (every role) | 200 SSE `device.status` (`{device: scale \| water_sensors \| feeder, seen_at, alerts: [{sensor, status, value, normal_range}]}`, `alerts` listing water sensors at warning or danger, at most every 2 s per device while it sends valid messages), ends at the access token's expiry | 503 broker off or unreachable (`Retry-After`) |
 
 ### artificial_intelligence (resource `vision`)
 

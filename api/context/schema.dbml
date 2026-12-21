@@ -209,8 +209,34 @@ Table devices.schedule_groups {
   Note: 'The groups a schedule feeds. The service requires at least one, so a schedule with no rows feeds nothing.'
 }
 
+Enum devices.schedule_run_status {
+  sending
+  sent
+  feeder_offline
+  no_active_cages
+  failed
+}
+
+Table devices.schedule_runs {
+  id          uuid         [pk, note: 'uuid4 from app']
+  schedule_id uuid         [not null]
+  run_date    date         [not null, note: 'farm day (farm_time_zone)']
+  status      devices.schedule_run_status [not null, note: 'sending until the feeder call returns']
+  command     varchar(120) [null, note: 'the text sent to the feeder, e.g. AB!A3']
+  created_at  timestamptz  [not null, default: `now()`]
+  updated_at  timestamptz  [not null, default: `now()`, note: 'onupdate now()']
+
+  indexes {
+    (schedule_id, run_date) [unique, name: 'uq_schedule_runs_schedule_id']
+    schedule_id [name: 'ix_devices_schedule_runs_schedule_id']
+  }
+
+  Note: 'Written by the worker. Claimed before the feeder is called, so a restart never feeds a schedule twice on one day.'
+}
+
 //// ───────────── relationships (within a module only) ─────────────
 
 Ref fk_logs_batch_id_batches: crab_management.logs.batch_id > crab_management.batches.id
 Ref fk_logs_crab_id_crabs:    crab_management.logs.crab_id > crab_management.crabs.id
 Ref fk_schedule_groups_schedule_id_schedules: devices.schedule_groups.schedule_id > devices.schedules.id [delete: cascade]
+Ref fk_schedule_runs_schedule_id_schedules: devices.schedule_runs.schedule_id > devices.schedules.id [delete: cascade]

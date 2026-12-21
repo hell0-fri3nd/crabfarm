@@ -137,7 +137,7 @@ A cage is a place with its own name that happens to match the crab's, so `cage_n
 - **Easier:** the worker's lookup uses only `devices` tables, and `devices.cages` is readable directly.
 - **Harder:** a crab added or renamed later needs its cage added or renamed too, and the Feeding page loses its jammed and offline states when it connects to these tables.
 - **Web:** the page's **Scheduled** switch saves `is_active`, and its group cards come from `cages`.
-- **Revisit:** until a feeder exists, a schedule run can only be recorded and audited. Nothing is physically dispensed.
+- **Revisit:** ~~until a feeder exists, a schedule run can only be recorded and audited.~~ The feeder exists; see the amendment below.
 
 ## Action Items
 
@@ -147,4 +147,8 @@ A cage is a place with its own name that happens to match the crab's, so `cage_n
 4. [x] Build the `/schedules` endpoints (list, create, edit, on/off, delete, restore), each audited. Create, edit, delete and restore are for DEVELOPER and ADMIN, and every role can list and turn schedules on or off.
 5. [x] Build `GET /cages` and `PATCH /cages/{cage_id}`, audited as `cage.list` and `cage.update`, open to every role.
 6. [x] Connect the Feeding page's cages, Schedules card and form.
-7. [ ] Build the APScheduler job and `schedule_runs`.
+7. [x] Build the worker job and `schedule_runs` (2026-12-22). The feeder now exists (`arduino/feeder/feeder.ino`, MQTT `crab/feeder/command` and `crab/feeder/status`), so runs and **Feed now** (`POST /feeds`) dispense for real.
+
+## Amendment (2026-12-22): a plain loop instead of APScheduler
+
+The worker checks for due schedules every 15 s instead of keeping APScheduler cron jobs in step with the table. The unique `(schedule_id, run_date)` claim already makes a run happen at most once, so a job store adds nothing, and the loop reuses `SCHEDULE_WEEKDAYS` from the dashboard's next-feed figure rather than a second day mapping. A run starts at most `feeding_run_grace_minutes` (10) late, for example after a worker restart; later than that it's skipped. A claimed run isn't retried, even when the feeder is offline, because feeding is physical (api/context 01 §10).

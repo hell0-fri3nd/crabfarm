@@ -5,13 +5,18 @@ from datetime import datetime, timezone
 from fastapi import Request
 from pydantic import BaseModel, ValidationError
 
+from app.devices.feeding import FeederStatusMessage
 from app.devices.scales import CrabWeightMessage
 from app.devices.water_sensors import (
     WaterSensorMessage,
     WaterSensorStatus,
     normal_range_label,
 )
-from app.infrastructure.messaging import CRAB_SCALES, CRAB_SENSORS
+from app.infrastructure.messaging import (
+    CRAB_FEEDER_STATUS,
+    CRAB_SCALES,
+    CRAB_SENSORS,
+)
 from app.infrastructure.streaming import (
     HubMessage,
     StreamHub,
@@ -30,6 +35,7 @@ MIN_SECONDS_BETWEEN_EVENTS = 2.0
 DEVICES: dict[str, tuple[DeviceName, type[BaseModel]]] = {
     CRAB_SCALES: ("scale", CrabWeightMessage),
     CRAB_SENSORS: ("water_sensors", WaterSensorMessage),
+    CRAB_FEEDER_STATUS: ("feeder", FeederStatusMessage),
 }
 
 

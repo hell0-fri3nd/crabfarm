@@ -17,7 +17,7 @@ One PostgreSQL database, **one Postgres schema per module**, the same way the co
 | `auth` | `authentication` | `users` | live |
 | `audit` | `core/audit` | `audit_events` | live |
 | `crab_management` | `crab_management` | `crabs`, `batches`, `logs` | live (see §6 drift) |
-| `devices` | `devices` | `water_sensor_logs`, `cages`, `schedules`, `schedule_groups` | live (device commands planned) |
+| `devices` | `devices` | `water_sensor_logs`, `cages`, `schedules`, `schedule_groups`, `schedule_runs` | live (device registry planned) |
 
 - A module's tables live only in its schema: `__table_args__ = {"schema": "<schema>"}`.
 - **Modules are isolated: no foreign keys between schemas, ever** (including toward `auth.users`). FKs exist only between tables of the **same** module (§5).
@@ -142,6 +142,21 @@ The groups a schedule feeds, one row per group. "All groups" is one row for each
 | `schedule_id` | `uuid` | no | PK part, FK → `schedules.id` (`ON DELETE CASCADE`) |
 | `group_code` | `varchar(10)` | no | PK part, indexed; matches `cages.group_code`, which repeats per cage and so can't be an FK target. The service checks that the group has cages |
 
+### `devices.schedule_runs`
+
+One schedule's run on one farm day, written by the worker's scheduled feeder (01 §10). The row is claimed (`INSERT … ON CONFLICT DO NOTHING`) **before** the feeder is called, so a restart or a second worker can't feed the same schedule twice that day.
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | `uuid` | no | PK, `uuid4()` (app) |
+| `schedule_id` | `uuid` | no | FK → `schedules.id` (`ON DELETE CASCADE`), indexed |
+| `run_date` | `date` | no | the farm day (`farm_time_zone`); unique with `schedule_id` (`uq_schedule_runs_schedule_id`) |
+| `status` | enum `devices.schedule_run_status` (`sending`, `sent`, `feeder_offline`, `no_active_cages`, `failed`) | no | `sending` from the claim until the feeder call returns; one left at `sending` means the worker stopped mid-call, and it isn't retried |
+| `command` | `varchar(120)` | yes | the text sent to the feeder (`AB!A3`); null when nothing was sent |
+| `created_at`, `updated_at` | `timestamptz` | no | default `now()`; `updated_at` has `onupdate=now()` |
+
+A schedule whose `feed_time` is changed after it ran today runs again tomorrow, not today.
+
 ### Relationships
 
 ```
@@ -151,6 +166,7 @@ crab_management.crabs   1 ──< crab_management.logs (logs.crab_id)
 
 Within devices:
 devices.schedules 1 ──< devices.schedule_groups (real FK, schedule_groups.schedule_id)
+devices.schedules 1 ──< devices.schedule_runs   (real FK, schedule_runs.schedule_id)
 devices.schedule_groups >──< devices.cages      (matched on group_code, no FK)
 
 Across modules (plain IDs, no FK):
