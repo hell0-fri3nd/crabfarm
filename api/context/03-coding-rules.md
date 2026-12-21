@@ -1,6 +1,6 @@
 # 03 — Coding Rules
 
-How backend code is written. Layering is in `01-architecture.md`, and the HTTP contract is in `02-api-design.md`.
+How backend code is written.
 **The reference code is `app/authentication/users/`.** When in doubt, copy its style.
 
 ---
@@ -48,7 +48,7 @@ class CreateBatchRequest(BaseModel):
     count: int = Field(gt=0)
 ```
 
-Responses return the resource's own table model (`Response[Batches]`). Add a `*Read` only when the table has columns that must not leak, as `UserRead` does (02 §5).
+Responses return the resource's own table model (`Response[Batches]`). Add a `*Read` only when the table has columns that must not leak, as `UserRead` does.
 
 ### Models: table models carry their own Pydantic bounds
 
@@ -75,7 +75,7 @@ class BatchServices:
 ```
 
 - Methods are verbs: `get`, `list`, `create`, `update`, `delete`, plus domain verbs (`sign_in`, `send_command`, `request_forecast`).
-- Return the `Response` envelope with an `UPPER_SNAKE` `code` (see 02 §4). The router maps codes to HTTP status.
+- Return the `Response` envelope with an `UPPER_SNAKE` `code`. The router maps codes to HTTP status.
 - Services never import `fastapi` routing or HTTP objects (`Request` only for audit metadata, as `AuthServices` does).
 
 ### Dependencies: classes with `__call__`
@@ -219,7 +219,7 @@ Don't overload arithmetic or comparison operators on things that aren't values (
 ## 8. Imports
 
 - Order: standard library → third-party → `app.*` → relative (`.` / `..`), with one blank line between groups.
-- Inside a resource, use relative imports (`from .models import Users`). Across resources or domains, import the package's public surface (`from app.crab_management.crab import CrabServices`). See 01 §6.
+- Inside a resource, use relative imports (`from .models import Users`). Across resources or domains, import the package's public surface (`from app.crab_management.crab import CrabServices`).
 - No wildcard imports. No imports inside functions, except to break a real cycle, and then fix the cycle.
 - **More than two names → one per line.** Up to two names stay on one line (`from uuid import UUID, uuid4`). Three or more go in parentheses, one name per line, with a trailing comma, so a diff shows exactly which name was added or removed:
 
@@ -264,5 +264,5 @@ Don't overload arithmetic or comparison operators on things that aren't values (
 - [ ] Names follow §4. The code reads without comments.
 - [ ] Sugar from §5 is used where it makes the code clearer.
 - [ ] `__all__` is set in every `__init__.py`, and `__repr__` hides secrets.
-- [ ] Every input and output is validated by Pydantic (02 §5).
+- [ ] Every input and output is validated by Pydantic.
 - [ ] No `__pycache__` in the diff.
