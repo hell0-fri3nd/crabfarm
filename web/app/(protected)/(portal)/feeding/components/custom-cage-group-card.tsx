@@ -8,7 +8,9 @@ import { Card, CardContent } from '@/components/ui/card';
 
 import CustomCageRow from './custom-cage-row';
 
-import type { Cage, CageGroup, FeedTarget } from '../types/feeding';
+import type { Cage } from '@/types/feeding';
+
+import type { CageGroup, FeedTarget } from '../types/feeding';
 
 type CustomCageGroupCardProps = {
   group: CageGroup;

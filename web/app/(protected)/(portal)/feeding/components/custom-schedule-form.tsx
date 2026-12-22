@@ -11,13 +11,15 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { cn } from '@/lib/utils';
+import { SCHEDULE_DAYS, scheduleFormSchema } from '@/types/feeding';
 
 import CustomScheduleTimeField from './custom-schedule-time-field';
 import { SCHEDULE_DAY_LABELS, formatTimeInput, toGroupsLabel } from '../lib/feeding-format';
-import { SCHEDULE_DAYS, scheduleFormSchema } from '../types/feeding';
 
 import type { FieldError as ApiFieldError } from '@/types/api';
-import type { CageGroup, ScheduleFormInput } from '../types/feeding';
+import type { ScheduleFormInput } from '@/types/feeding';
+
+import type { CageGroup } from '../types/feeding';
 
 type CustomScheduleFormProps = {
   groups: CageGroup[];

@@ -1,4 +1,4 @@
-import { CircleX, ShieldAlert } from 'lucide-react';
+import { Bot, CircleX, ShieldAlert } from 'lucide-react';
 
 import { Badge } from '@/components/ui/badge';
 
@@ -8,7 +8,9 @@ type CustomActivityEventProps = {
   entry: ActivityEntry;
 };
 
-const CustomActivityEvent = ({ entry: { outcome, outcome_label, event, count } }: CustomActivityEventProps) => {
+const CustomActivityEvent = ({
+  entry: { outcome, outcome_label, event, count, is_from_assistant },
+}: CustomActivityEventProps) => {
   const Icon = outcome === 'DENIED' ? ShieldAlert : CircleX;
 
   return (
@@ -20,6 +22,12 @@ const CustomActivityEvent = ({ entry: { outcome, outcome_label, event, count } }
         </Badge>
       )}
       <span>{event}</span>
+      {is_from_assistant && (
+        <Badge variant="outline" className="rounded-md px-2 py-0.5 font-semibold text-muted-foreground">
+          <Bot aria-hidden />
+          Assistant
+        </Badge>
+      )}
       {count > 1 && <span className="text-sm font-normal text-muted-foreground tabular-nums">{count} times</span>}
     </span>
   );

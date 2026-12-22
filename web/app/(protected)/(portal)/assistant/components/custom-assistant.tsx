@@ -1,8 +1,9 @@
 'use client';
 
-import { Bot } from 'lucide-react';
+import { Bot, Plus } from 'lucide-react';
 
 import CustomPageHeader from '@/components/custom/custom-page-header';
+import { Button } from '@/components/ui/button';
 import {
   MessageScroller,
   MessageScrollerButton,
@@ -11,26 +12,33 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller';
+import { useWaterSensorStream } from '@/events/use-water-sensor-stream';
 
 import CustomAssistantContext from './custom-assistant-context';
 import CustomChatComposer from './custom-chat-composer';
 import CustomChatMessage from './custom-chat-message';
 import CustomContextChips from './custom-context-chips';
+import CustomContextStatus from './custom-context-status';
 import CustomSuggestionChips from './custom-suggestion-chips';
-import { useScriptedChat } from '../lib/use-scripted-chat';
-
-import type { ContextReading } from '../types/assistant';
+import { toContextReadings, toContextStatus } from '../lib/context-readings';
+import { useAssistantChat } from '../lib/use-assistant-chat';
 
 type CustomAssistantProps = {
+  userId: string;
   userName: string;
-  readings: ContextReading[];
   suggestions: readonly string[];
 };
 
-const CustomAssistant = ({ userName, readings, suggestions }: CustomAssistantProps) => {
-  const { messages, isStreaming, send, stop } = useScriptedChat();
+const CustomAssistant = ({ userId, userName, suggestions }: CustomAssistantProps) => {
+  const { messages, isReady, isStreaming, send, stop, retry, newChat } = useAssistantChat(userId);
+  const { reading, connection } = useWaterSensorStream();
+  const readings = toContextReadings(reading, connection);
+  const sensorStatus = toContextStatus(reading, connection);
   const hasThread = messages.length > 0;
-  const lastAnswer = messages.findLast(({ role }) => role === 'assistant');
+  // Until the saved chat is read back, "empty" isn't known yet, so the empty state waits
+  const isEmpty = isReady && !hasThread;
+  const lastMessage = messages.at(-1);
+  const lastAnswer = lastMessage?.role === 'assistant' ? lastMessage : undefined;
 
   return (
     // An app screen like any chat (Jakob's): only messages scroll. On phones it reclaims the tab-bar padding and the footer hides; on wider screens the footer is below the fold
@@ -38,22 +46,20 @@ const CustomAssistant = ({ userName, readings, suggestions }: CustomAssistantPro
       data-fullscreen
       className="mx-auto -mb-10 flex h-[calc(100dvh-10rem)] min-h-80 w-full max-w-7xl flex-col gap-3 sm:h-[calc(100dvh-10.5rem)] sm:gap-4 md:mb-0 md:h-[calc(100dvh-9rem)]"
     >
-      <div className="flex flex-col gap-2 sm:gap-3">
+      <div className="flex flex-col gap-2">
         <CustomPageHeader
+          isInline
           title="Assistant"
-          status={
-            <>
-              <span className="sm:hidden">
-                Answers can be wrong. Check before you change water or feed. Chats aren&apos;t saved.
-              </span>
-              <span className="hidden sm:inline">
-                Reads sensors, feeding and crab logs. It suggests; you confirm. Chats aren&apos;t saved.
-              </span>
-            </>
+          actions={
+            <Button type="button" variant="ghost" className="h-11 md:h-9" disabled={!hasThread} onClick={newChat}>
+              <Plus className="size-4.5" aria-hidden />
+              New chat
+            </Button>
           }
         />
-        <div className="min-w-0 lg:hidden">
-          <CustomContextChips readings={readings} />
+        <div className="flex min-w-0 flex-col gap-2 lg:hidden">
+          <CustomContextStatus connection={connection} status={sensorStatus} />
+          {connection === 'connected' && <CustomContextChips readings={readings} />}
         </div>
       </div>
 
@@ -63,7 +69,7 @@ const CustomAssistant = ({ userName, readings, suggestions }: CustomAssistantPro
             <MessageScroller className="min-h-0 flex-1">
               <MessageScrollerViewport className="[scrollbar-color:var(--border)_transparent] [scrollbar-width:thin]">
                 <MessageScrollerContent className="mx-auto w-full max-w-3xl gap-0 py-2">
-                  {hasThread ? (
+                  {hasThread &&
                     messages.map((message) => (
                       <MessageScrollerItem
                         key={message.id}
@@ -71,24 +77,31 @@ const CustomAssistant = ({ userName, readings, suggestions }: CustomAssistantPro
                         scrollAnchor={message.role === 'user'}
                         className={message.role === 'user' ? 'mt-6 first:mt-0' : 'mt-2'}
                       >
-                        <CustomChatMessage message={message} userName={userName} />
+                        <CustomChatMessage
+                          message={message}
+                          userName={userName}
+                          isLast={message.id === lastMessage?.id}
+                          isStreaming={isStreaming}
+                          onAsk={send}
+                          onRetry={retry}
+                        />
                       </MessageScrollerItem>
-                    ))
-                  ) : (
+                    ))}
+                  {isEmpty && (
                     <div className="m-auto flex max-w-md flex-col items-center gap-3 py-8 text-center">
                       <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                         <Bot className="size-5" aria-hidden />
                       </span>
-                      <p className="text-lg font-semibold">Ask about tonight&apos;s water, feeding or growth</p>
+                      <p className="text-lg font-semibold">Ask about the water, feeding or growth</p>
                       <p className="text-sm text-muted-foreground">
-                        It reads the latest readings and logs, explains why, and suggests a change. Nothing happens until
-                        you confirm.
+                        Nothing changes until you confirm. This chat clears when you close the tab.
                       </p>
                     </div>
                   )}
                 </MessageScrollerContent>
               </MessageScrollerViewport>
-              <MessageScrollerButton />
+              {/* Sits in the faded bottom strip, so it never covers a readable line */}
+              <MessageScrollerButton className="data-[direction=end]:bottom-1" />
             </MessageScroller>
           </MessageScrollerProvider>
 
@@ -98,7 +111,7 @@ const CustomAssistant = ({ userName, readings, suggestions }: CustomAssistantPro
           </p>
 
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
-            {!hasThread && (
+            {isEmpty && (
               <CustomSuggestionChips
                 questions={suggestions}
                 isDisabled={isStreaming}
@@ -110,7 +123,7 @@ const CustomAssistant = ({ userName, readings, suggestions }: CustomAssistantPro
           </div>
         </section>
 
-        <CustomAssistantContext readings={readings} />
+        <CustomAssistantContext readings={readings} connection={connection} status={sensorStatus} />
       </div>
     </div>
   );

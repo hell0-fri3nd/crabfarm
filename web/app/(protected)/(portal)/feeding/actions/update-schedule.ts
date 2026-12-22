@@ -1,11 +1,10 @@
 'use server';
 
+import { schedulesApi } from '@/api/schedules-api';
+import { scheduleFormSchema, scheduleIdSchema } from '@/types/feeding';
+
 import type { ActionResult } from '@/types/api';
-
-import { schedulesApi } from '../api/schedules-api';
-import { scheduleFormSchema, scheduleIdSchema } from '../types/feeding';
-
-import type { Schedule, ScheduleFormInput } from '../types/feeding';
+import type { Schedule, ScheduleFormInput } from '@/types/feeding';
 
 export const updateSchedule = async (id: string, input: ScheduleFormInput): Promise<ActionResult<Schedule>> => {
   const parsedId = scheduleIdSchema.safeParse(id);

@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { useEventStream } from '@/events/use-event-stream';
+import { toSensorConnection } from '@/lib/water-sensors';
+import { waterSensorReadingSchema } from '@/types/water-sensor-reading';
 
-import { toSensorConnection } from '../lib/water-sensors';
-import { waterSensorReadingSchema } from '../types/water-sensor';
-
-import type { WaterSensorReading } from '../types/water-sensor';
+import type { WaterSensorReading } from '@/types/water-sensor-reading';
 
 const WATER_SENSOR_STREAM_PATH = 'water-sensors/stream';
 const READING_EVENTS = ['water_sensor.reading'] as const;

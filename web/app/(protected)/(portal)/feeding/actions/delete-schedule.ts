@@ -1,9 +1,9 @@
 'use server';
 
-import type { ActionResult } from '@/types/api';
+import { schedulesApi } from '@/api/schedules-api';
+import { scheduleIdSchema } from '@/types/feeding';
 
-import { schedulesApi } from '../api/schedules-api';
-import { scheduleIdSchema } from '../types/feeding';
+import type { ActionResult } from '@/types/api';
 
 export const deleteSchedule = async (id: string): Promise<ActionResult<null>> => {
   const parsed = scheduleIdSchema.safeParse(id);

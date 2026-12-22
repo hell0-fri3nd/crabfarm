@@ -153,7 +153,7 @@ High → --destructive   Medium → --warning   Low → --info
 | Code (developer views) | B3-B-02 | `font-mono text-sm` |
 
 - Sizes are Tailwind steps only: 12 · 14 · 16 · 18 · 20 · 24 · 30 · 36. **No arbitrary sizes**, except printed stickers.
-- Readings use `tabular-nums`. Assistant Markdown uses shadcn's `typeset` class.
+- Readings use `tabular-nums`. Assistant answers render through `custom-markdown` (`react-markdown` + `remark-gfm`, token classes only). Data the assistant read is a `custom-chart-card` under the answer, a chart by default and a table on request; any table scrolls inside its card in a focusable region, never the page.
 - Intentional deviation: desktop body is 14 px (`text-sm`) for density; phones use 16 px inputs (§4).
 
 ## 8. Space, Shape, Motion
@@ -207,13 +207,14 @@ High → --destructive   Medium → --warning   Low → --info
 | `custom-sensor-status-badge` | `custom-severity-badge` + dot | Dashboard, Logs | Danger **solid** + `OctagonAlert` · Warning **tinted** + `TriangleAlert` · Normal green dot + word |
 | `custom-severity-alert` | `Alert` + `custom-severity-badge` | Dashboard, Scan | high, medium, low, success; optional action |
 | `custom-status-pill` | `Badge` | Feeding, Users, top bar | running, paused, stopped, offline, invited, deactivated |
-| `custom-sensor-tile` + `custom-range-meter` | `Card` | Dashboard | in range, watch, out of range, **no reading** (last-seen time, never "0"), loading; meter = safe band + marker, not a fill |
+| `custom-sensor-tile` + `custom-range-meter` (shared) | `Card` | Dashboard, Assistant (water now) | in range, watch, out of range, **no reading** (last-seen time, never "0"), loading; meter = safe band + marker, not a fill |
 | `custom-sensor-sparkline`, `custom-growth-chart` | Recharts | Dashboard | safe band, forecast dashed vs actual solid, tooltip per point, empty |
+| `custom-legend-swatch` | inline `svg` | Logs, Assistant | solid = Actual, dashed = Forecast |
 | `custom-theme-toggle` | `Button` + `Sun` / `Moon` | top bar | round 36 px (hit area ≥ 24); icon shows the current mode; the label says the action |
 | `custom-ask-ai-button` | `Button` + `Bot` | top bar except Assistant | inverse pill, hover ring, focus ring |
 | `custom-bubbles` | Web Animations API | every screen | behind content at 8–9% opacity; rise from the bottom with random sway, speed and column, respawning at a new spot; a click on a bubble (not a control) pops it (swell + fade + splash ring, ~0.4 s) and a new one rises; with reduced motion: static layout, a pop is a plain fade out and back; `aria-hidden`, never blocks clicks on content |
 | `custom-footer` | plain `footer` | every screen | one line; `centered` (auth screens, default "CrabFarm v<major.minor> · Built by Art Lisboa" from `package.json`, or a page hint as children) or `split` (portal: version left, credit right, top border) |
-| `custom-page-header` | `h1` + status line + actions | every portal page | title (`text-3xl`), a status line that reports state (never a page description), actions; **column on phones** (actions full width), row from `sm` |
+| `custom-page-header` | `h1` + status line + actions | every portal page | title (`text-3xl`), a status line that reports state (never a page description), actions; **column on phones** (actions full width), row from `sm`. `isInline` keeps the title and one quiet action on a single row on phones too, for app screens where the header must stay short (Assistant) |
 | `custom-card-heading` | `CardHeader` + `CardTitle`/`CardDescription` | every card with a heading | title (`h2`, `text-lg`), description, actions; **column on phones**, row from `sm` (controls right). Never hand-roll a `CardHeader` with `CardAction` |
 | `custom-search-input` | `Input` + `Search` + sr-only `Label` | Logs, Activity, Users | 44 px, `type="search"`, trims, drives a URL param; the one component for every search field |
 | `custom-password-input` | `Input` + `Lock` / `Eye` / `EyeOff` | Login, Onboarding (later Profile) | 44 px, optional lock icon, show/hide toggle with `aria-pressed` |
@@ -232,6 +233,8 @@ High → --destructive   Medium → --warning   Low → --info
 | Actual vs forecast growth | `LineChart`, 2× `Line` (actual solid, forecast dashed), `XAxis`, `YAxis`, `CartesianGrid`, `Tooltip`, `Legend` | `custom-growth-chart` |
 | Each sensor over time | `LineChart`, `Line`, `ReferenceArea` (safe band), hidden fixed-domain `YAxis`, `Tooltip` | `custom-sensor-sparkline` |
 | Range meter | plain CSS bar, renders before Recharts | `custom-range-meter` |
+| Assistant data, by day or time | `LineChart`, `Line` per series (solid Actual with filled dots, dashed Forecast with hollow dots), `ReferenceArea` (days ahead; a sensor's normal band, which widens the axis to stay visible and, when it has one limit only, runs to the plot's edge on the open side), `ReferenceDot` on readings outside normal (Warning hollow, Danger filled), `Tooltip` | `custom-line-plot` |
+| Assistant data, per crab | `BarChart`, `Bar` from zero, `ReferenceLine` at 0 when a crab is forecast to lose (it keeps zero on the axis, so losses hang from it), `Tooltip` | `custom-bar-plot` |
 
 - Chart files are `'use client'`. Data comes from a Server Component or TanStack Query with live `events/`.
 - **One axis per chart.** Weight and width are separate views.
@@ -253,10 +256,10 @@ A feature's own `custom-` components live in its domain `components/` until a se
 | **QR stickers** | Download stickers | Select, ToggleGroup, Button, Table, Sonner | `custom-qr-sticker`, `custom-sticker-sheet`, `custom-print-bar` | Plus, Download, QrCode |
 | **Scan** | Save log | Card, Input, Button, Alert, Sonner | `custom-stepper`, `custom-scan-viewport`, `custom-severity-alert` | Scale, Camera, CameraOff, ScanLine, RotateCcw, Check, TriangleAlert, CircleCheck |
 | **Logs** | Export CSV | Tabs, Input, Select, Popover, Calendar, Table, Pagination, ToggleGroup, Chart | `custom-severity-badge`, `custom-empty-state`, `custom-crab-log-chart`, `custom-measure-chart`, `custom-run-prediction-button`, `custom-forecast-model-alert` | Search, Calendar, FileDown, TrendingUp, RefreshCw, LoaderCircle, OctagonAlert, TriangleAlert, Info, Rows3, ChartLine |
-| **Activity** | — (read-only) | ToggleGroup, Select, Input, Table, Badge | `custom-empty-state` | Search, History, ChevronDown, CircleX, ShieldAlert |
+| **Activity** | — (read-only) | ToggleGroup, Select, Input, Table, Badge | `custom-empty-state` | Search, History, ChevronDown, CircleX, ShieldAlert, Bot (row tagged Assistant) |
 | **Users** | Add user | Table, Avatar, Select, Dialog, AlertDialog, Sonner | `custom-status-pill` | UserPlus, Search, KeyRound, UserX, UserCheck |
 | **My profile** | Save | Card, Avatar, Form, Input, InputOTP, AlertDialog, Sonner | `custom-password-rules`, `custom-theme-switch` | Pencil, Mail, LogOut, Sun, Moon, Check, Save |
-| **Assistant** | Send | ScrollArea, Textarea, Button, Card, Alert, AlertDialog | `custom-chat-message`, `custom-source-chip`, `custom-action-proposal` | Bot, Plus, Info, ScrollText, ThumbsUp, ThumbsDown, Send, Square |
+| **Assistant** | Send | ScrollArea, Textarea, Button, Card, Alert, AlertDialog, ToggleGroup, Table, Chart | `custom-chat-message`, `custom-markdown`, `custom-source-chip`, `custom-action-proposal`, `custom-chart-card`, `custom-chart-panel`, `custom-line-plot`, `custom-bar-plot`, `custom-chart-table`, `custom-water-meters`, `custom-range-meter`, `custom-legend-swatch`, `custom-suggestion-chips`, `custom-assistant-context`, `custom-context-status`, `custom-context-chips` | Bot, Plus (New chat), ScrollText, CircleX, CircleCheck, Send, Square, ChartLine, Rows3 |
 
 ## 14. Navigation (shared)
 
@@ -267,7 +270,7 @@ A feature's own `custom-` components live in its domain `components/` until a se
 - **Active item:** accent text + tinted background + `aria-current="page"`. Counts use a destructive badge with an accessible label ("1 alert").
 - **Sticky sidebar** with its own scroll area; only the content column scrolls.
 - The top bar shows the **page name**, not breadcrumbs (flat nav). The footer is one line (version + credit).
-- **App-screen pages** (Assistant; later Scan if needed) put `data-fullscreen` on their root: on phones the footer hides and the page reclaims the tab-bar padding, so only the inner list scrolls and the input sits just above the tabs. On wider screens the footer sits below the fold.
+- **App-screen pages** (Assistant; later Scan if needed) put `data-fullscreen` on their root: on phones the footer hides and the page reclaims the tab-bar padding, so only the inner list scrolls and the input sits just above the tabs. On wider screens the footer sits below the fold. On phones everything above the list is at most the title row (title + one quiet action, `isInline`), one status line and one row of chips, so the list keeps most of the screen. The one-line caution ("Answers can be wrong…") sits under the input, never in the header.
 
 ## 15. Feedback & Confirmation
 
@@ -281,7 +284,7 @@ A feature's own `custom-` components live in its domain `components/` until a se
 | Feed a cage or group now | **No** | `AlertDialog` naming the cages | Toast · success after the device confirms; the row shows "Fed 9:42 PM" |
 | Deactivate a user, reset credentials, change a role | Partly | `AlertDialog` naming the person | Toast; deactivate offers Undo |
 | Forecast crabs from old logs | No | `AlertDialog` with the logs' age and why the numbers are rough; **Cancel** focused | Toast · success, says which crabs used old logs |
-| Apply an assistant suggestion | Depends | Preview card, then the **same** `AlertDialog` as the manual action | Toast + Activity entry tagged Assistant |
+| Apply an assistant suggestion | Depends | Preview card (**Not now** dismisses it), then the **same** `AlertDialog` as the manual action | Toast + Activity entry tagged Assistant. A feed says "Feed sent", never "Fed": the card ends "Sent to the feeder" with a link to Feeding, where each cage confirms |
 
 **Toasts (Sonner)**
 - Fire toasts **only** through `notify` (`lib/notify.ts`): `notify.success | info | warning | error | undo(title, { description, onUndo })`. Importing `sonner` directly is a lint error. `custom-toaster` (root layout) renders them: muted surface, 14 px radius, border, status icon (`CircleCheck` primary · `Info` info · `TriangleAlert` warning · `CircleX` destructive), bold title, muted description.

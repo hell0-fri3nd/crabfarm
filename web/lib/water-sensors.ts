@@ -1,5 +1,9 @@
+import type { StreamStatus } from '@/events/use-event-stream';
 import type { SensorKind } from '@/types/sensor';
+import type { WaterSensorReading } from '@/types/water-sensor-reading';
 import type { WaterSensorThreshold } from '@/types/water-sensor-threshold';
+
+export type SensorConnection = 'checking' | 'connected' | 'disconnected' | 'offline';
 
 type WaterSensorDisplay = {
   kind: SensorKind;
@@ -50,3 +54,27 @@ export const toWaterSensorInfos = (thresholds: WaterSensorThreshold[]): WaterSen
       normal_range: threshold.normal_range,
     };
   });
+
+export const toMeterPercent = (value: number, min: number, max: number) =>
+  Math.min(Math.max(((value - min) / (max - min)) * 100, 0), 100);
+
+export const toSensorConnection = (status: StreamStatus, hasReading: boolean, isStale: boolean): SensorConnection => {
+  if (status === 'connecting') return 'checking';
+  if (status !== 'open') return 'offline';
+  if (isStale) return 'disconnected';
+  return hasReading ? 'connected' : 'checking';
+};
+
+const READING_FIELDS = {
+  temperature: 'temperature_c',
+  ph: 'ph',
+  salinity: 'salinity_ppt',
+  ammonia: 'ammonia_mg_l',
+  turbidity: 'turbidity_ntu',
+  oxygen: 'do_mg_l',
+} as const satisfies Record<SensorKind, keyof WaterSensorReading>;
+
+export const toReadingValue = (reading: WaterSensorReading, kind: SensorKind) => reading[READING_FIELDS[kind]];
+
+export const toReadingText = (value: number, { unit, decimals }: Pick<WaterSensorDisplay, 'unit' | 'decimals'>) =>
+  unit ? `${value.toFixed(decimals)} ${unit}` : value.toFixed(decimals);

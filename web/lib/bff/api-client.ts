@@ -17,6 +17,7 @@ type RequestOptions = {
   body?: unknown;
   isAuthenticated?: boolean;
   bearerToken?: string;
+  headers?: Record<string, string>;
 };
 
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -32,12 +33,17 @@ const failure = (status: number, message: string): ApiResult<never> => ({
   errors: [],
 });
 
-const buildHeaders = async (hasBody: boolean, isAuthenticated: boolean, bearerToken?: string) => {
+const buildHeaders = async (
+  hasBody: boolean,
+  isAuthenticated: boolean,
+  bearerToken?: string,
+  extraHeaders: Record<string, string> = {},
+) => {
   // A FastAPI call is per request; Cache Components refuses crypto.randomUUID() in anything it could prerender
   await connection();
   const forwardedFor = (await requestHeaders()).get('x-forwarded-for');
 
-  const headers = new Headers({ Accept: 'application/json', 'X-Correlation-ID': crypto.randomUUID() });
+  const headers = new Headers({ ...extraHeaders, Accept: 'application/json', 'X-Correlation-ID': crypto.randomUUID() });
   if (hasBody) headers.set('Content-Type', 'application/json');
 
   // FastAPI rate-limits and audits by client IP; without this every user would share the BFF's address
@@ -68,7 +74,7 @@ const request = async <T extends z.ZodType>(
   method: Method,
   path: string,
   detailsSchema: T,
-  { body, isAuthenticated = true, bearerToken }: RequestOptions = {},
+  { body, isAuthenticated = true, bearerToken, headers }: RequestOptions = {},
 ): Promise<ApiResult<z.infer<T>>> => {
   const hasBody = body !== undefined;
 
@@ -76,7 +82,7 @@ const request = async <T extends z.ZodType>(
   try {
     response = await fetch(`${env.API_URL}${env.API_PREFIX}${path}`, {
       method,
-      headers: await buildHeaders(hasBody, isAuthenticated, bearerToken),
+      headers: await buildHeaders(hasBody, isAuthenticated, bearerToken, headers),
       body: hasBody ? JSON.stringify(body) : undefined,
       cache: 'no-store',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),

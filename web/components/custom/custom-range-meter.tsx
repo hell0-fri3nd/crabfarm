@@ -1,6 +1,5 @@
 import { cn } from '@/lib/utils';
-
-import { toMeterPercent } from '../lib/sensor-meta';
+import { toMeterPercent } from '@/lib/water-sensors';
 
 import type { SensorStatus } from '@/types/sensor';
 

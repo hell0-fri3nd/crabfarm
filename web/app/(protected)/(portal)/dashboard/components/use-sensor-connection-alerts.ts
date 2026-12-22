@@ -6,7 +6,9 @@ import { notify } from '@/lib/notify';
 
 import { toInterruptionNotice } from '../lib/water-sensors';
 
-import type { SensorConnection, SensorInterruption } from '../lib/water-sensors';
+import type { SensorConnection } from '@/lib/water-sensors';
+
+import type { SensorInterruption } from '../lib/water-sensors';
 
 // The stream closes and reopens whenever the access token renews, which shouldn't raise an alarm
 const OFFLINE_GRACE_MS = 10_000;

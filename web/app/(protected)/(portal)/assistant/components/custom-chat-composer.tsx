@@ -6,8 +6,7 @@ import { Send, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-
-import { chatPromptSchema } from '../types/assistant';
+import { chatPromptSchema } from '@/types/assistant-chat';
 
 import type { KeyboardEvent } from 'react';
 
@@ -104,8 +103,11 @@ const CustomChatComposer = ({ isStreaming, onSend, onStop }: CustomChatComposerP
           {error}
         </p>
       ) : (
-        <p id="assistant-prompt-hint" className="hidden text-center text-xs text-muted-foreground sm:block">
-          Enter sends, Shift+Enter adds a line. Answers can be wrong, so check the reading before you change water or feed.
+        <p id="assistant-prompt-hint" className="text-center text-xs text-muted-foreground">
+          <span className="sm:hidden">Answers can be wrong. Check the reading first.</span>
+          <span className="hidden sm:inline">
+            Enter sends, Shift+Enter adds a line. Answers can be wrong, so check the reading before you change water or feed.
+          </span>
         </p>
       )}
     </form>

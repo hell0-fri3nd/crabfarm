@@ -8,7 +8,9 @@ import { cn } from '@/lib/utils';
 
 import { SCHEDULE_DAY_LABELS, formatTimeInput, toGroupsLabel } from '../lib/feeding-format';
 
-import type { CageGroup, Schedule } from '../types/feeding';
+import type { Schedule } from '@/types/feeding';
+
+import type { CageGroup } from '../types/feeding';
 
 type CustomScheduleRowProps = {
   schedule: Schedule;

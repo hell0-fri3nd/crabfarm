@@ -1,6 +1,8 @@
-import { SCHEDULE_DAYS } from '../types/feeding';
+import { SCHEDULE_DAYS } from '@/types/feeding';
 
-import type { Cage, CageGroup, Schedule, ScheduleFormInput } from '../types/feeding';
+import type { Cage, Schedule, ScheduleFormInput } from '@/types/feeding';
+
+import type { CageGroup } from '../types/feeding';
 
 const TIME_FORMAT = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
 

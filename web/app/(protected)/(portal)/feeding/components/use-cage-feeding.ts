@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { feedCages } from '@/actions/feed-cages';
 import { notify } from '@/lib/notify';
 
-import { feedCages } from '../actions/feed-cages';
 import { useFeedStream } from '../events/use-feed-stream';
 import { formatClock } from '../lib/feeding-format';
 
-import type { Cage, FeedStatusEvent, FeedTarget } from '../types/feeding';
+import type { Cage } from '@/types/feeding';
+
+import type { FeedStatusEvent, FeedTarget } from '../types/feeding';
 
 type PendingFeed = {
   label: string;

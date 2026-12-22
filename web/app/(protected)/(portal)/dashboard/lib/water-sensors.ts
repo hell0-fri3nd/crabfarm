@@ -1,14 +1,12 @@
 import { toDayTimeLabel, toFarmTime } from '@/lib/format';
+import { toReadingValue } from '@/lib/water-sensors';
 
-import type { StreamStatus } from '@/events/use-event-stream';
-import type { WaterSensorInfo } from '@/lib/water-sensors';
-import type { SensorKind, SensorStatus } from '@/types/sensor';
+import type { SensorConnection, WaterSensorInfo } from '@/lib/water-sensors';
+import type { SensorStatus } from '@/types/sensor';
 import type { ApiSensorLog } from '@/types/water-sensor-log';
+import type { WaterSensorReading } from '@/types/water-sensor-reading';
 
 import type { SensorReading } from '../types/dashboard';
-import type { WaterSensorReading } from '../types/water-sensor';
-
-export type SensorConnection = 'checking' | 'connected' | 'disconnected' | 'offline';
 
 export type SensorInterruption = Extract<SensorConnection, 'disconnected' | 'offline'>;
 
@@ -33,22 +31,6 @@ export const toInterruptionNotice = (interruption: SensorInterruption, lastReadi
       };
 };
 
-export const toSensorConnection = (status: StreamStatus, hasReading: boolean, isStale: boolean): SensorConnection => {
-  if (status === 'connecting') return 'checking';
-  if (status !== 'open') return 'offline';
-  if (isStale) return 'disconnected';
-  return hasReading ? 'connected' : 'checking';
-};
-
-const READING_FIELDS = {
-  temperature: 'temperature_c',
-  ph: 'ph',
-  salinity: 'salinity_ppt',
-  ammonia: 'ammonia_mg_l',
-  turbidity: 'turbidity_ntu',
-  oxygen: 'do_mg_l',
-} as const satisfies Record<SensorKind, keyof WaterSensorReading>;
-
 export const toSensorReadings = (
   latest: WaterSensorReading | null,
   isLive: boolean,
@@ -59,7 +41,7 @@ export const toSensorReadings = (
 
     return {
       ...sensor,
-      value: current ? current[READING_FIELDS[sensor.kind]] : null,
+      value: current ? toReadingValue(current, sensor.kind) : null,
       safe_label: `Normal ${normal_range}`,
       change_label: 'now',
       last_seen_label: latest ? toFarmTime(latest.received_at) : null,

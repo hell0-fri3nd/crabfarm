@@ -6,15 +6,17 @@ import { CircleX } from 'lucide-react';
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import CustomPageHeader from '@/components/custom/custom-page-header';
 import { Card } from '@/components/ui/card';
+import { setCageActive } from '@/actions/set-cage-active';
 import { notify } from '@/lib/notify';
 
 import CustomCageGroupCard from './custom-cage-group-card';
 import CustomFeedConfirmDialog from './custom-feed-confirm-dialog';
 import { useCageFeeding } from './use-cage-feeding';
-import { setCageActive } from '../actions/set-cage-active';
 import { toCageGroups } from '../lib/feeding-format';
 
-import type { Cage, FeedTarget } from '../types/feeding';
+import type { Cage } from '@/types/feeding';
+
+import type { FeedTarget } from '../types/feeding';
 
 type CustomFeedingBoardProps = {
   initialCages: Cage[];

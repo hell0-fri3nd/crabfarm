@@ -7,10 +7,10 @@ import CustomSensorConnection from './custom-sensor-connection';
 import CustomSensorTile from './custom-sensor-tile';
 import { toInterruptionNotice, toSensorReadings } from '../lib/water-sensors';
 
-import type { WaterSensorInfo } from '@/lib/water-sensors';
+import type { SensorConnection, WaterSensorInfo } from '@/lib/water-sensors';
+import type { WaterSensorReading } from '@/types/water-sensor-reading';
 
-import type { SensorConnection, SensorInterruption } from '../lib/water-sensors';
-import type { WaterSensorReading } from '../types/water-sensor';
+import type { SensorInterruption } from '../lib/water-sensors';
 
 type CustomWaterNowProps = {
   reading: WaterSensorReading | null;

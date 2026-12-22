@@ -5,7 +5,7 @@ import { Utensils } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 
-import type { Cage } from '../types/feeding';
+import type { Cage } from '@/types/feeding';
 
 type CustomCageRowProps = {
   cage: Cage;

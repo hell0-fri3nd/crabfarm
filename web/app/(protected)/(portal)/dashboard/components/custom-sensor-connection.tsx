@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 import type { LucideIcon } from 'lucide-react';
 
-import type { SensorConnection } from '../lib/water-sensors';
+import type { SensorConnection } from '@/lib/water-sensors';
 
 type CustomSensorConnectionProps = {
   connection: SensorConnection;

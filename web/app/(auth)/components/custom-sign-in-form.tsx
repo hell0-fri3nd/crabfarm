@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LogIn, Mail } from 'lucide-react';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { forgetSavedChat } from '@/lib/assistant-chat-storage';
 import { DASHBOARD_HREF } from '@/lib/navigation';
 import { notify } from '@/lib/notify';
 import { ONBOARDING_HREF } from '@/lib/routes';
@@ -36,6 +38,8 @@ const CustomSignInForm = ({ rememberMeDays }: CustomSignInFormProps) => {
     reValidateMode: 'onChange',
     defaultValues: { email: '', password: '', remember_me: true },
   });
+
+  useEffect(forgetSavedChat, []);
 
   const handleSignIn = async (input: SignInInput) => {
     const result = await signIn(input);

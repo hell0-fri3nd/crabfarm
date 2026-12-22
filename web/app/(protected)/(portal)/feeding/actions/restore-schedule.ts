@@ -1,11 +1,10 @@
 'use server';
 
+import { schedulesApi } from '@/api/schedules-api';
+import { scheduleIdSchema } from '@/types/feeding';
+
 import type { ActionResult } from '@/types/api';
-
-import { schedulesApi } from '../api/schedules-api';
-import { scheduleIdSchema } from '../types/feeding';
-
-import type { Schedule } from '../types/feeding';
+import type { Schedule } from '@/types/feeding';
 
 export const restoreSchedule = async (id: string): Promise<ActionResult<Schedule>> => {
   const parsed = scheduleIdSchema.safeParse(id);

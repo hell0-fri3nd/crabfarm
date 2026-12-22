@@ -227,6 +227,8 @@ const toTarget = ({ target_type, target_label }: AuditEvent) => {
   return target_type ? `${target_type[0]?.toUpperCase() ?? ''}${target_type.slice(1)} ${target_label}` : target_label;
 };
 
+const ASSISTANT_SOURCE = 'assistant';
+
 const toDetails = (event: AuditEvent): ActivityDetails => ({
   occurred_at_label: toFarmDateTime(event.occurred_at),
   action: event.action,
@@ -237,6 +239,7 @@ const toDetails = (event: AuditEvent): ActivityDetails => ({
   reason_code: event.reason,
   http_status: event.http_status,
   request: event.http_method && event.http_path ? `${event.http_method} ${event.http_path}` : event.http_path,
+  started_from: event.source === ASSISTANT_SOURCE ? 'A suggestion from the Assistant' : null,
   source_ip: event.source_ip,
   user_agent: event.user_agent,
   changes: event.changes ? JSON.stringify(event.changes, null, 2) : null,
@@ -249,6 +252,7 @@ export const toEntry = (event: AuditEvent, crabs: Crab[], actors: ActorContext):
   outcome: event.outcome,
   outcome_label: toOutcomeLabel(event),
   time_label: toFarmTime(event.occurred_at),
+  is_from_assistant: event.source === ASSISTANT_SOURCE,
   count: 1,
   details: toDetails(event),
   ...toActor(event, actors),
@@ -258,6 +262,7 @@ const isRepeat = (previous: ActivityEntry, entry: ActivityEntry) =>
   previous.event === entry.event &&
   previous.actor_name === entry.actor_name &&
   previous.outcome === entry.outcome &&
+  previous.is_from_assistant === entry.is_from_assistant &&
   previous.time_label === entry.time_label;
 
 // Back-to-back identical events (a page retrying an expired session) read as one row with a count

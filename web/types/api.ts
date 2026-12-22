@@ -28,3 +28,6 @@ export type ApiResult<T> =
 export type ActionResult<T> =
   | { ok: true; message: string; data: T }
   | { ok: false; message: string; errors: FieldError[] };
+
+export const requestSourceSchema = z.enum(['assistant']);
+export type RequestSource = z.infer<typeof requestSourceSchema>;

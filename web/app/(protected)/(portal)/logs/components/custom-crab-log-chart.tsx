@@ -1,10 +1,10 @@
 'use client';
 
 import CustomCardHeading from '@/components/custom/custom-card-heading';
+import CustomLegendSwatch from '@/components/custom/custom-legend-swatch';
 import { Card, CardContent } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-import CustomLegendSwatch from './custom-legend-swatch';
 import CustomMeasureChart from './custom-measure-chart';
 
 import type { CrabLogChart } from '../types/logs';

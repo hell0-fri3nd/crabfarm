@@ -1,9 +1,9 @@
+import CustomRangeMeter from '@/components/custom/custom-range-meter';
 import CustomSensorStatusBadge from '@/components/custom/custom-sensor-status-badge';
 import { Card } from '@/components/ui/card';
 import { SENSOR_ICONS } from '@/lib/sensor-icons';
 import { cn } from '@/lib/utils';
 
-import CustomRangeMeter from './custom-range-meter';
 import CustomReadingValue from './custom-reading-value';
 
 import type { SensorReading } from '../types/dashboard';

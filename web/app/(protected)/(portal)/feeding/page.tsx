@@ -5,12 +5,12 @@ import type { Metadata } from 'next';
 
 import CustomEmptyState from '@/components/custom/custom-empty-state';
 import { Card } from '@/components/ui/card';
+import { cagesApi } from '@/api/cages-api';
+import { schedulesApi } from '@/api/schedules-api';
 import { firstFailure } from '@/lib/api-result';
 import { getCurrentUser } from '@/lib/auth';
 import { can } from '@/lib/permissions';
 
-import { cagesApi } from './api/cages-api';
-import { schedulesApi } from './api/schedules-api';
 import CustomFeedingBoard from './components/custom-feeding-board';
 import CustomScheduleList from './components/custom-schedule-list';
 import { toCageGroups } from './lib/feeding-format';

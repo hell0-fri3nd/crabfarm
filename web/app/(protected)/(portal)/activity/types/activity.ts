@@ -39,6 +39,7 @@ export const auditEventSchema = z.object({
   actor_type: z.string(),
   actor_role: z.string().nullable(),
   actor_email: z.string().nullable(),
+  source: z.string().nullable(),
   source_ip: z.string().nullable(),
   user_agent: z.string().nullable(),
   http_method: z.string().nullable(),
@@ -85,6 +86,7 @@ export const activityDetailsSchema = z.object({
   reason_code: z.string().nullable(),
   http_status: z.number().int().nullable(),
   request: z.string().nullable(),
+  started_from: z.string().nullable(),
   source_ip: z.string().nullable(),
   user_agent: z.string().nullable(),
   changes: z.string().nullable(),
@@ -101,6 +103,7 @@ export const activityEntrySchema = z.object({
   actor_initials: z.string(),
   actor_kind: actorKindSchema,
   time_label: z.string(),
+  is_from_assistant: z.boolean(),
   count: z.number().int().positive(),
   details: activityDetailsSchema,
 });

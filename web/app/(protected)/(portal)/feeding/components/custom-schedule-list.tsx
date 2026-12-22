@@ -8,6 +8,7 @@ import CustomEmptyState from '@/components/custom/custom-empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { setScheduleEnabled } from '@/actions/set-schedule-enabled';
 import { notify } from '@/lib/notify';
 
 import CustomScheduleForm from './custom-schedule-form';
@@ -15,7 +16,6 @@ import CustomScheduleRow from './custom-schedule-row';
 import { createSchedule } from '../actions/create-schedule';
 import { deleteSchedule } from '../actions/delete-schedule';
 import { restoreSchedule } from '../actions/restore-schedule';
-import { setScheduleEnabled } from '../actions/set-schedule-enabled';
 import { updateSchedule } from '../actions/update-schedule';
 import {
   SCHEDULE_DAY_LABELS,
@@ -25,7 +25,9 @@ import {
   toScheduleFormValues,
 } from '../lib/feeding-format';
 
-import type { CageGroup, Schedule, ScheduleFormInput } from '../types/feeding';
+import type { Schedule, ScheduleFormInput } from '@/types/feeding';
+
+import type { CageGroup } from '../types/feeding';
 
 type CustomScheduleListProps = {
   initialSchedules: Schedule[];

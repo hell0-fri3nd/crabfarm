@@ -1,8 +1,9 @@
 'use client';
 
+import { useWaterSensorStream } from '@/events/use-water-sensor-stream';
+
 import CustomWaterNow from './custom-water-now';
 import { useSensorConnectionAlerts } from './use-sensor-connection-alerts';
-import { useWaterSensorStream } from '../events/use-water-sensor-stream';
 
 import type { WaterSensorInfo } from '@/lib/water-sensors';
 

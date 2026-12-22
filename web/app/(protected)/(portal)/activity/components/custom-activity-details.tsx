@@ -72,6 +72,7 @@ const CustomActivityDetails = ({ entry, onClose }: CustomActivityDetailsProps) =
                 <h3 className={SECTION_TITLE}>Where</h3>
                 <CustomDetailList
                   rows={[
+                    { label: 'Started from', value: entry.details.started_from },
                     { label: 'Request', value: entry.details.request, isCode: true },
                     { label: 'IP address', value: entry.details.source_ip, isCode: true },
                     { label: 'Device', value: entry.details.user_agent },
