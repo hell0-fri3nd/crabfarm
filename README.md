@@ -289,3 +289,11 @@ crabfarm/
 | **In-memory assistant memory** | No chat data to store, secure or migrate. | Conversations end on restart, and the API must run as a single process or with sticky sessions. |
 
 **What to revisit as the farm grows:** multi-device support (device IDs on every stream), a shared store for assistant memory so the API can scale out, nightly forecasts in the worker, and water readings as inputs to the growth model.
+
+## Security
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md). Please do not open a public issue.
+
+## License
+
+[MIT](LICENSE) © 2026 Art Lisboa
