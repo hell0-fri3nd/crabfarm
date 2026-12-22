@@ -13,7 +13,6 @@ import CustomEmptyState from '@/components/custom/custom-empty-state';
 import { getCurrentUser } from '@/lib/auth';
 import { toFirstName } from '@/lib/format';
 import { can } from '@/lib/permissions';
-import { PREVIEW_USER } from '@/lib/preview';
 import { toWaterSensorInfos } from '@/lib/water-sensors';
 
 import { dashboardApi } from './api/dashboard-api';
@@ -90,6 +89,23 @@ const WaterLoader = async () => {
   );
 };
 
+const BriefingLoader = async () => {
+  const { name } = await getCurrentUser();
+
+  return <CustomBriefing firstName={toFirstName(name)} summary={PREVIEW_BRIEFING} />;
+};
+
+const BriefingSkeleton = () => (
+  <div className="flex flex-col gap-4" aria-busy="true">
+    <p className="sr-only" role="status">
+      Loading your briefing…
+    </p>
+    <Skeleton className="h-5 w-36" />
+    <Skeleton className="h-9 w-72 max-w-full sm:h-10" />
+    <Skeleton className="h-6 w-full max-w-prose" />
+  </div>
+);
+
 const SummaryLoader = async () => {
   const summary = await dashboardApi.summary();
   if (!summary.ok) return <WaterLoadError title="Couldn't load the summary" message={summary.message} />;
@@ -136,7 +152,9 @@ const GrowthSkeleton = () => (
 
 const DashboardPage = ({ searchParams }: DashboardPageProps) => (
   <div className="flex w-full flex-col gap-8">
-    <CustomBriefing firstName={toFirstName(PREVIEW_USER.name)} summary={PREVIEW_BRIEFING} />
+    <Suspense fallback={<BriefingSkeleton />}>
+      <BriefingLoader />
+    </Suspense>
     <Suspense fallback={<SummarySkeleton />}>
       <SummaryLoader />
     </Suspense>
