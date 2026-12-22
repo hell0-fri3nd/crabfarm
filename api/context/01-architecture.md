@@ -25,7 +25,7 @@ If code and this document disagree, the code is wrong unless this document is up
 | Broker | RabbitMQ with the MQTT plugin (devices speak MQTT, the backend speaks AMQP) |
 | Realtime to browser | SSE. A WebSocket only for live detection (§8) |
 | Computer vision | Ultralytics YOLO, pretrained `yolo11n.pt` (COCO) for now, in the API process. OpenCV for decoding and the sticker's QR. Width in mm from the 40 mm sticker, or the stand's camera distance and field of view |
-| AI orchestration | LangGraph (one router graph, one file per node) |
+| AI orchestration | LangGraph (one tool-calling agent graph, one file per node) |
 | LLM provider | DeepInfra, through its OpenAI-compatible endpoint (`langchain-openai` `ChatOpenAI` with `base_url`) |
 | Growth forecasting | PyTorch LSTM + linear output layer (`nn.LSTM` → `nn.Linear`, trained together): a window of daily (width, weight) rows → the next day, rolled forward 7 days. Min-max scaling fixed at training and saved in the checkpoint (`.pt`, loaded with `weights_only=True`). Features in plain Python + NumPy, no pandas |
 
@@ -51,22 +51,24 @@ Browser ──wss <web origin>/ws/detections (Next rewrite)──▶ WS /detecti
 QR SCAN
 Next.js ──POST image──▶ POST /qr/scan ──▶ decode ──▶ look up crab/batch ──▶ JSON
 
-ASSISTANT (one chat, routed by intent; in-memory checkpointer by thread_id, nothing in the DB)
-Next.js ──POST {thread_id, message}──▶ /assistant/chat ──▶ LangGraph: intent_router → intent node
-                                                               │   └──tools──▶ domain services (read-only)
-                                                               └──SSE token stream──▶ Next.js
+ASSISTANT (one chat, one agent; in-memory checkpointer by thread_id, nothing in the DB)
+Next.js ──POST {thread_id, message}──▶ /assistant/chat ──▶ LangGraph: agent ⇄ tools → follow_ups
+                                                               │   ├──read tools──▶ domain services
+                                                               │   └──propose tools──▶ an action card only
+                                                               └──SSE (thread, tool, chart, token, proposal, suggestions, done | error)──▶ Next.js
+Card confirmed in the browser ──same Server Action as Feeding, X-Crabfarm-Source: assistant──▶ POST /feeds, PATCH /schedules/{id}, PATCH /cages/{id}
 
 GROWTH FORECAST (7 days from the last 14 days of logs)
 worker scheduler (nightly) ─┐
 Next.js ──POST /forecasts ──┴─AMQP worker.forecast.run──▶ worker: 14-day logs → features → model → 7 days → PostgreSQL
                                  └──AMQP forecast.completed.{batch_id}──▶ FastAPI SSE ──▶ Next.js
-Next.js ──GET /forecasts/...──▶ stored rows;  Assistant ──tool──▶ forecast service ──▶ LLM explains the numbers
+Next.js ──GET /forecasts/...──▶ stored rows;  Assistant ──tool──▶ log services (prediction logs) ──▶ LLM explains the numbers
 ```
 
 **Built device streams** (one device each, no device id; live only, the streams store nothing; `received_at` is stamped by the API):
 - **Crab scale** (ESP32): MQTT `crab/scale` `{"weight": 554.00, "unit": "grams"}` every 2 s. `devices/scales` serves `GET /scales/stream` → `scale.reading {device_id: null, weight_g, received_at}`. Scan's Weight (g) fills from it.
 - **Water sensors** (ESP32): MQTT `crab/sensor` `{"temperature", "ph", "salinity", "ammonia", "turbidity", "dissolved_oxygen"}`. `devices/water_sensors` serves `GET /water-sensors/stream` → `water_sensor.reading {device_id: null, temperature_c, ph, salinity_ppt, ammonia_mg_l, turbidity_ntu, do_mg_l, statuses (normal | warning | danger per sensor), received_at}`. The worker keeps the history (§10). Thresholds come from the root `.env` (`WATER_THRESHOLD_<SENSOR>`, defaults in `core/config.py`), read by API and worker in `devices/water_sensors/thresholds.py`; the web gets them from `GET /water-sensors/thresholds`.
-- **Device presence:** `devices/registry` serves `GET /devices/stream` → `device.status {device: scale | water_sensors | feeder, seen_at, alerts: water sensors reading warning or danger}`, at most every 2 s per device while it sends valid messages. Devices have no presence signal, so the web treats 10 s of silence as not connected.
+- **Device presence:** `devices/registry` serves `GET /devices/stream` → `device.status {device: scale | water_sensors | feeder, seen_at, alerts: water sensors reading warning or danger}`, at most every 2 s per device while it sends valid messages. Devices have no presence signal, so the web treats 10 s of silence as not connected. `DeviceLastSeen` (created in the lifespan, `app.state.device_last_seen`) keeps each device's last valid message time in memory and applies the same 10 s (`LIVE_WINDOW_SECONDS`), so the assistant and the web agree on who is connected.
 
 **Feeder** (ESP8266, `arduino/feeder/feeder.ino`):
 - The command is the feeder's own plain text, not JSON: `A1`, a group `A`, groups `ABCE`, `ALL`, and `!` plus comma-separated cages to skip (`AB!A3,B2`). `devices/feeding` `FeederCommand` builds it from cage names; only A1…E5 are on the feeder.
@@ -109,7 +111,7 @@ api/app/
 │   ├── streaming/          # SSE hub: AMQP → in-process fan-out → per-client queues
 │   ├── vision/             # YOLO detector, JPEG decode, px → mm, QR decoder
 │   ├── ml/                 # growth model, ModelRegistry (versioned checkpoints, current.json, training lock), loader
-│   └── ai/                 # LLM client factory, in-memory LangGraph checkpointer
+│   └── ai/                 # get_chat_model (DeepInfra), ThreadMemory (in-memory LangGraph checkpointer + idle eviction)
 ├── authentication/
 │   ├── api.py              # ROUTERS
 │   └── users/
@@ -120,9 +122,9 @@ api/app/
 ├── devices/                # every MQTT device on the farm
 │   ├── api.py
 │   ├── scales/             # GET /scales/stream (live only, no tables)
-│   ├── water_sensors/      # live stream, /water-sensors/logs (every 30 min), thresholds
+│   ├── water_sensors/      # live stream, /water-sensors/logs (every 30 min), thresholds, LatestWaterReading (newest reading in memory)
 │   ├── feeding/            # /cages, /schedules, /feeds (+ feed.status stream), schedule runs for the worker
-│   └── registry/           # GET /devices/stream, connection audit (no tables); registry and commands planned
+│   └── registry/           # GET /devices/stream, connection audit, DeviceLastSeen (each device's last message in memory); no tables; registry and commands planned
 ├── artificial_intelligence/
 │   ├── api.py
 │   ├── vision/             # detection tickets + WS (no tables)
@@ -275,45 +277,96 @@ Frames go up and per-frame results come back, so detection uses a WebSocket.
 ```
 assistant/chat/
 ├── router.py          # POST /assistant/chat (SSE stream), the ONLY assistant endpoint
-├── schemas.py         # ChatRequest {thread_id, message}, stream event schemas
-├── services.py        # graph input + config {thread_id, user}, streams output
-├── dependencies.py    # current user, role guard, compiled graph provider
+├── schemas.py         # ChatRequest {kind, message, thread_id}, one *Event per SSE event
+├── services.py        # runs the graph, turns what it does into SSE frames
+├── dependencies.py    # graph provider (503 without a key), per-user rate limit
 └── graph/
-    ├── state.py       # AssistantState (TypedDict), intents
+    ├── state.py       # AssistantState: messages (add_messages) + kind + suggestions
     ├── builder.py     # StateGraph wiring, compiled once at startup
-    ├── tools.py       # thin read-only wrappers over domain services
-    ├── prompts/       # one prompt file per node
+    ├── tools/         # read tools, propose tools and the farm snapshot, over domain services
+    │   ├── shared.py          # the caller, the farm clock, value formatting, the Markdown table the model reads
+    │   ├── labels.py          # what the user sees while a read tool runs
+    │   ├── water_tools.py     # WaterNow + get_current_water, get_water_history, get_water_thresholds, their charts
+    │   ├── crab_tools.py      # list_crab_logs, get_growth_forecast, their charts
+    │   ├── feeding_tools.py   # get_feeding_overview + the three propose tools
+    │   ├── device_tools.py    # DeviceConnection + get_device_status
+    │   └── snapshot_tools.py  # FarmSnapshot, FarmSnapshots (cache), get_farm_snapshot
+    ├── proposals.py   # builds action cards (pure; no I/O)
+    ├── charts.py      # builds chart panels and tables from loaded rows (pure; no I/O)
+    ├── prompts/       # one Markdown file per node (agent.md, briefing.md, follow_ups.md), read by load_prompt on every call
     └── nodes/         # one file per node, exporting one function
 ```
 
-- **One chat, routed by intent.** One endpoint, one compiled graph. Every question enters at `intent_router`, which returns structured output with one intent (a `Literal`/`Enum` in `graph/state.py`) and routes through a conditional edge. Unknown or unclear → `farming_qa`.
+- **One chat, one agent.** One endpoint, one compiled graph. A `question` runs `agent ⇄ tools` until the agent answers, then `follow_ups`. The agent holds every tool and picks what a question needs, so a question that mixes jobs ("ammonia is high, will it slow batch 2?") reads both the sensors and the forecast. No intent router: a router sends each question to one node.
+- **A `briefing` opens the chat with today's recommendations.** The web asks for one when the Assistant opens (`ChatRequest.kind = "briefing"`, no message). The graph's first edge reads `kind` from the request (no model decides it) and runs `briefing → follow_ups`. The turn is stored as the question "What should I do on the farm today?" plus the answer, so follow-ups keep context and the thread still starts with a user turn.
+- **Every recommendation rests on three sources: the water now, the measured crab logs, and the saved forecast.** `FarmSnapshot` (`tools/snapshot_tools.py`) reads all three at one moment and adds what stands out (sensors outside normal or not live, crabs that lost weight, crabs with no measured log in `assistant_growth_days` (14), a missing forecast, a model that is missing or due). Three things use it:
+  - the `briefing` node, which reads it itself, so the three sources never depend on the model choosing tools;
+  - the agent, whose prompt tells it to call `get_farm_snapshot` before recommending what to do and to give the number each recommendation comes from;
+  - `follow_ups`, which gets "what stands out" so a suggestion can point at it.
 
-  | Intent | Node | Example question |
+  `FarmSnapshots` (created in the lifespan, `app.state.assistant_snapshots`) keeps one snapshot for `assistant_snapshot_seconds` (60): each build is several audited reads, and a chat would otherwise repeat them on every message. A database failure raises `SnapshotError`: a briefing ends with an `error` event, the tool tells the model the data couldn't be read, and `follow_ups` goes on without it.
+
+  | Node | Does |
+  |---|---|
+  | `agent` | Answers, or asks for tools first. Sees the system prompt (farm facts, farm-clock time, the user's role) and the last `assistant_history_messages` (30) messages. Drops tool calls a stopped reply left unanswered. |
+  | `tools` | LangGraph `ToolNode` over `TOOLS`. |
+  | `briefing` | Writes one opening sentence and up to 3 recommendations of a sentence or two each, under 80 words (it is read on a phone), from one `FarmSnapshot` (one model call, no tools, so no action cards). A part with nothing to act on is left out; a part with no data becomes a recommendation to fill it. |
+  | `follow_ups` | Up to 3 follow-up questions for the answer, told what stands out on the farm now. A failure here only means no suggestions. |
+
+  | Read tool | Reads through |
+  |---|---|
+  | `get_farm_snapshot` | `FarmSnapshots.get`: `read_water_now` + `LogServices.list_measured` (last `assistant_growth_days`) + prediction logs from today on + `ModelStatusServices.snapshot` |
+  | `get_current_water(as_table?)` | `LatestWaterReading` (live, within 10 s), else the latest 30-minute log |
+  | `get_water_history(sensor?, hours, as_table?)` | `WaterSensorLogServices.list` (newest 500 logs at most; a range cut short says how far back it reaches): per-sensor summary + readings outside normal |
+  | `get_water_thresholds` | `WaterSensorThresholdServices.list` |
+  | `list_crab_logs(crab?, batch_id?, log_type?, days, as_table?)` | `LogServices.list`, at most `assistant_table_rows` (50) logs with "Showing N of M" (for several crabs with no type asked, logs up to now, so forecasts dated ahead don't fill the page) + `LogServices.list_measured` over the same days for the bars |
+  | `get_growth_forecast(crab?, as_table?)` | prediction logs from today on + the last 30 days of measured logs + `ModelStatusServices.snapshot` |
+  | `get_feeding_overview` | `ScheduleServices.list`, `CageServices.list`, `FeedingSummaryServices.next_feed` |
+  | `get_device_status` | `DeviceLastSeen` (live: a message within 10 s) + `DevicePresenceServices.last_changes` (the worker's last audited connect or disconnect per device, for "since when") |
+
+- **Device status is live first, recorded second.** `get_device_status` lists the crab scale, the water sensors and the feeder as connected or not connected. A connected device gets the time the worker audited its connection; a quiet one gets its last message time, or the audited disconnect when the API hasn't heard from it since it started. With the broker off, or in the first 10 s after a start, a device the API hasn't heard from is reported from the audit trail as "when last recorded", and the tool tells the model it may be out of date. It is not part of `FarmSnapshot`, so the briefing doesn't mention devices.
+
+  | Propose tool | Card (`ProposalEvent.kind`) | The web then calls |
   |---|---|---|
-  | `sensor_event` | `sensor_interpreter` | "Why did the DO drop last night?" |
-  | `sensor_analysis` | `sensor_analyst` | "How is pond 2 water quality right now?" |
-  | `log_report` | `log_reporter` | "Make a report of batch 5 for this week." |
-  | `growth_forecast` | `forecast_explainer` | "How big will batch 5 be next week?" |
-  | `farming_qa` | `farming_qa` | "What salinity is best for mud crabs?" (also the fallback) |
+  | `propose_feed(cages, reason)` (cage names, group letters or `ALL`) | `feed` | `POST /feeds` |
+  | `propose_schedule_switch(schedule, enabled, reason)` | `schedule_switch` | `PATCH /schedules/{id}` `{is_enabled}` |
+  | `propose_cage_switch(cage, scheduled, reason)` | `cage_switch` | `PATCH /cages/{id}` `{is_active}` |
 
-  Reports are the `log_report` intent answered in chat; no separate reports endpoint.
+- **Data reaches the user as a chart, never as rows the model typed.** The four chart tools (`CHART_TOOLS`) return `content_and_artifact`: text for the model, and a `ChartEvent` built by `charts.py` from the rows the tool just read. The chat sends it as a `chart` event; the numbers never pass through the model, and the tool's text tells the model not to repeat the rows.
+
+  | Chart tool | Chart (`ChartEvent`) |
+  |---|---|
+  | `get_growth_forecast(crab)` | `series`: Weight and Width lines by day, Actual (solid) and Forecast (dashed) |
+  | `get_growth_forecast()` | `series`: a bar per crab in cage order, its forecast change from its latest measured log (the forecast itself when no crab was measured in the last 30 days) |
+  | `list_crab_logs(crab=…)` | `series`: Weight and Width lines by day (a day's latest log is its point) |
+  | `list_crab_logs` (batch or all) | `series`: a bar per crab, its newest measured log of the period, read from `list_measured` so crabs past the listed page still get a bar (its newest forecast when only forecasts were asked for or found) |
+  | `get_water_history` | `series`: a line per sensor with its normal band and each point's status; over 96 points a range is averaged into buckets that keep the worst status; titled "last N h", or "since <time>" when the 500-log cap cut the range short |
+  | `get_current_water` | `meters`: each sensor's value against the farm's own bands |
+
+  - Every chart carries the same data as a `table`. The card opens as a chart; `as_table` (set only when the user asks for a table) opens it as the table. The model writes no table either way.
+  - A read with nothing to plot (no logs, silent sensors) returns no artifact and no `chart` event. An artifact that fails `ChartEvent` is logged and dropped; the answer still ends with `done`.
+  - No chart for `get_farm_snapshot`, the briefing, `get_feeding_overview`, `get_water_thresholds` or `get_device_status`: recommendations, settings and connection states stay text.
+- **The assistant never changes anything.** A propose tool validates the request against the real cages and schedules and returns a card as the tool's artifact; an impossible request (unknown cage, already off) returns the reason to the model instead. The user confirms the card in the web, which runs the **same** Server Action and endpoint as the Feeding page, so role checks, `409 feeder_offline`, the `feed.status` stream and the audit entry are the manual action's own. The web adds `X-Crabfarm-Source: assistant`; `core.audit` writes it to `audit_events.source` (only known values, today `assistant`), and Activity tags the row. Graph tools never send device commands and never write.
 - **Follow LangGraph strictly; the app stores no messages.**
   - No conversation, message or report tables, so `assistant/chat` has no `models` layer.
-  - Memory is LangGraph state in the **in-memory checkpointer** (`InMemorySaver`, created once in `infrastructure/ai`), keyed by `thread_id`. **Nothing is written to PostgreSQL.**
-  - **No chat history.** Memory lasts for the live session; closing the chat or restarting the API loses it. No endpoint lists, reloads or exports chats.
+  - Memory is LangGraph state in the **in-memory checkpointer** (`InMemorySaver` inside `infrastructure/ai` `ThreadMemory`, created once in the lifespan), keyed `<user_id>:<thread_id>`. **Nothing is written to PostgreSQL.**
+  - **No chat history.** Memory lasts for the live session; a new chat, a restart, or `assistant_thread_idle_minutes` (120) without a message loses it. No endpoint lists, reloads or exports chats.
   - Run the API as a single process, or use sticky sessions for `/assistant/chat`.
-  - The client keeps `thread_id` in memory only (not `localStorage`), or omits it and the server creates a UUID returned in the first stream event. An unknown or expired `thread_id` silently starts a new conversation.
-  - `thread_id` is scoped to the user: the service prefixes or validates it against `current_user.id`.
-  - History, trimming and summarising use LangGraph features (`add_messages` reducer, trimming inside nodes). Never hand-roll them with tables.
-- Nodes get data **only** through `tools.py`, which calls domain services (`devices.water_sensors`, `crab_management.logs`, …). Nodes never query the DB or broker. Domain data stays in its domain.
-- Tools are read-only. The assistant never sends device commands.
-- **LLM provider is DeepInfra.** `infrastructure/ai/llm.py` `get_chat_model(purpose)` returns `ChatOpenAI(base_url=settings.deepinfra_base_url, api_key=settings.deepinfra_api_key, model=settings.deepinfra_chat_model, streaming=True)` (model per purpose); base URL `https://api.deepinfra.com/v1/openai`.
-  - Nodes call `get_chat_model(...)`; never construct a client or import a provider SDK, so switching models or providers only touches `infrastructure/ai`.
-  - `purpose` picks a model from settings (e.g. small and fast for `intent_router`, stronger for `log_reporter` and `sensor_interpreter`).
-  - Nodes that use `tools.py` need a DeepInfra model with tool/function calling.
-  - Never hard-code keys or model IDs; they come from `Settings`.
-- Chat responses stream over SSE from `graph.astream(...)`.
-- `forecast_explainer` uses the `get_growth_forecast` tool. The LLM **explains** stored forecast numbers; it never invents or recomputes predictions (§12).
+  - The client keeps `thread_id` and the visible messages in `sessionStorage` (one tab, one user, never `localStorage`; web/context 01 §9) so a chat survives the PIN unlock when the session expires, or omits `thread_id` and the server creates a UUID returned in the `thread` event. An unknown or expired `thread_id` silently starts a new conversation.
+  - The user id is part of the memory key, so a `thread_id` from another user opens an empty conversation, never theirs.
+  - History and trimming use LangGraph and LangChain features (`add_messages` reducer, `trim_messages` in the agent node). Never hand-roll them with tables.
+- Nodes get data **only** through `tools/`, which calls domain services through their packages with the caller as `actor` (so service-level role rules and read audits apply) and a `SessionFactory()` session per call. Nodes never query the DB or broker.
+- **LLM provider is DeepInfra.** `infrastructure/ai/llm.py` `get_chat_model(purpose)` returns `ChatOpenAI(base_url=settings.deepinfra_base_url, api_key=settings.deepinfra_api_key, model=settings.deepinfra_chat_model, streaming=True)`; base URL `https://api.deepinfra.com/v1/openai`; default model `deepseek-ai/DeepSeek-V4.1-Flash-1214`.
+  - Nodes call `get_chat_model(...)`; never construct a client or import a provider SDK (`ChatModelError` is re-exported from `infrastructure/ai`), so switching models or providers only touches `infrastructure/ai` and `Settings`.
+  - The default model thinks before it answers, and the thinking counts against `max_tokens`: with a small cap the reply comes back empty. So `briefing` and `follow_ups` run with `reasoning_effort="none"`, and `agent` keeps its thinking with a roomy cap (4000). A turn that still ends with no text and no card sends an `error` event, never an empty `done`.
+  - `purpose` (`agent`, `briefing`, `follow_ups`) sets temperature, output cap and reasoning effort today; a model per purpose is one more setting.
+  - The model must support tool/function calling.
+  - Never hard-code keys or model IDs; they come from `Settings`. Never log the key.
+  - No key: the API starts, logs a warning and `/assistant/chat` answers `503`.
+- Chat replies stream over SSE from `graph.astream(stream_mode=["messages", "updates"])`: `token` from the `agent` and `briefing` nodes' chunks only, `tool` when the agent asks for a read tool (and once at the start of a briefing, for the snapshot), `chart` from a chart tool's artifact, `proposal` from a propose tool's artifact, `suggestions` from `follow_ups` (02 §10). A chart alone is not an answer: a turn still needs text or a card.
+- Limits: `assistant_rate_limit` (20) questions per `assistant_rate_limit_window_seconds` (60) **per user** (a farm shares one IP), `assistant_max_tool_rounds` (6) per question, `deepinfra_timeout_seconds` (60).
+- The LLM **explains** stored forecast numbers; it never invents or recomputes predictions (§12).
+- Tests: `poetry run pytest` (`api/tests/`): card builders, chart builders and the chart tools' builders, memory, latest reading, device last seen and the device status text, the farm snapshot, the stream (questions and briefings) with a stand-in model, the endpoint's status codes.
 
 ## 12. Growth Forecast (ML)
 
@@ -360,7 +413,7 @@ Predicts **carapace width and weight for each of the next 7 days** from the **la
 
 ## 14. Configuration
 
-- All settings live in `core/config.py` (`Settings`, pydantic-settings, `.env`): DB URI, JWT, RabbitMQ URL, exchange names, YOLO (`yolo_weights`, `yolo_weights_dir`, `yolo_classes`, `yolo_image_size`, `yolo_confidence`, `yolo_device`, `yolo_threads`), detection (`detection_ticket_seconds`, `detection_auth_timeout_seconds`, `detection_max_frame_bytes`, `detection_max_sessions`, `detection_ticket_rate_limit`, `detection_allowed_origins`, `detection_sticker_mm`, `detection_camera_distance_mm`, `detection_camera_fov_deg`, `detection_width_offset_mm`), DeepInfra (`deepinfra_api_key`, `deepinfra_base_url`, a model ID per purpose), feeding (`feeding_run_grace_minutes=10`, `feeding_check_seconds=15`), forecast (`forecast_model_dir`, `forecast_history_days=14`, `forecast_horizon_days=7`, `forecast_min_logged_days=5`, `forecast_reload_seconds=60`, `forecast_retrain_min_new_days=20`, `forecast_retrain_min_scored_crabs=3`, `forecast_keep_models=5`, `forecast_training_timeout_minutes=30`).
+- All settings live in `core/config.py` (`Settings`, pydantic-settings, `.env`): DB URI, JWT, RabbitMQ URL, exchange names, YOLO (`yolo_weights`, `yolo_weights_dir`, `yolo_classes`, `yolo_image_size`, `yolo_confidence`, `yolo_device`, `yolo_threads`), detection (`detection_ticket_seconds`, `detection_auth_timeout_seconds`, `detection_max_frame_bytes`, `detection_max_sessions`, `detection_ticket_rate_limit`, `detection_allowed_origins`, `detection_sticker_mm`, `detection_camera_distance_mm`, `detection_camera_fov_deg`, `detection_width_offset_mm`), DeepInfra (`deepinfra_api_key`, `deepinfra_base_url`, `deepinfra_chat_model`, `deepinfra_timeout_seconds`), assistant (`assistant_rate_limit=20`, `assistant_rate_limit_window_seconds=60`, `assistant_history_messages=30`, `assistant_thread_idle_minutes=120`, `assistant_max_tool_rounds=6`, `assistant_table_rows=50`, `assistant_growth_days=14`, `assistant_snapshot_seconds=60`), feeding (`feeding_run_grace_minutes=10`, `feeding_check_seconds=15`), forecast (`forecast_model_dir`, `forecast_history_days=14`, `forecast_horizon_days=7`, `forecast_min_logged_days=5`, `forecast_reload_seconds=60`, `forecast_retrain_min_new_days=20`, `forecast_retrain_min_scored_crabs=3`, `forecast_keep_models=5`, `forecast_training_timeout_minutes=30`).
 - Long-lived clients (AMQP connection, SSE hub, YOLO detector, checkpointer + compiled graph) are created in the FastAPI `lifespan` and closed on shutdown, never at import time.
 - **Docker:** `api/Dockerfile` builds one image for three compose services. `migrate` runs `alembic upgrade head` and exits; `api` and `worker` start only after it succeeds, so new migrations apply on the next `docker compose up --build`. `api` runs a single uvicorn process (§8, §11) and isn't published: only nginx is, and it reaches the web app alone. Compose overrides the DB and RabbitMQ hosts from the root `.env`, turns `RABBITMQ_ENABLED` on and allows `WEB_ORIGIN` and `https://localhost:<WEB_PORT>` for detection. `ml/models` is the `ml_models` volume, so a new volume has no growth model until `docker compose run --rm api python -m ml.train_growth_model`.
 

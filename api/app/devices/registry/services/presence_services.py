@@ -21,6 +21,14 @@ class DeviceAudit:
     label: str
 
 
+@dataclass(slots=True, frozen=True)
+class DeviceConnectionChange:
+    """The last time the worker saw a device connect or disconnect."""
+
+    is_connected: bool
+    occurred_at: datetime
+
+
 DEVICE_AUDITS: dict[DeviceName, DeviceAudit] = {
     "scale": DeviceAudit("scale.connected", "scale.disconnected", "Crab scale"),
     "water_sensors": DeviceAudit("water_sensor.connected", "water_sensor.disconnected", "Water sensors"),
@@ -35,17 +43,27 @@ class DevicePresenceServices:
         self.audit = audit or AuditServices(service="worker")
         self.session_factory = session_factory
 
-    def last_known_connection(self, device: DeviceName) -> bool | None:
-        """The last audited state, so a restarted worker doesn't audit the same state again."""
+    def last_change(self, device: DeviceName) -> DeviceConnectionChange | None:
         actions = DEVICE_AUDITS[device]
         with self.session_factory() as db:
-            action = db.exec(
-                select(AuditEvents.action)
+            event = db.exec(
+                select(AuditEvents.action, AuditEvents.occurred_at)
                 .where(AuditEvents.action.in_((actions.connected, actions.disconnected)))
                 .order_by(AuditEvents.occurred_at.desc())
                 .limit(1)
             ).first()
-        return None if action is None else action == actions.connected
+        if event is None:
+            return None
+        action, occurred_at = event
+        return DeviceConnectionChange(is_connected=action == actions.connected, occurred_at=occurred_at)
+
+    def last_changes(self) -> dict[DeviceName, DeviceConnectionChange]:
+        return {device: change for device in DEVICE_AUDITS if (change := self.last_change(device))}
+
+    def last_known_connection(self, device: DeviceName) -> bool | None:
+        """The last audited state, so a restarted worker doesn't audit the same state again."""
+        change = self.last_change(device)
+        return change.is_connected if change else None
 
     def record(self, device: DeviceName, is_connected: bool, last_seen_at: datetime | None) -> None:
         actions = DEVICE_AUDITS[device]

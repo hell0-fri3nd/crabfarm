@@ -3,6 +3,8 @@ from .schemas import DeviceName, DeviceStatusEvent
 from .services import (
     DEVICE_AUDITS,
     DEVICES,
+    DeviceConnectionChange,
+    DeviceLastSeen,
     DevicePresenceServices,
     DeviceStatusFrames,
     DeviceStatusStreamServices,
@@ -12,6 +14,8 @@ __all__ = [
     "devices_router",
     "DEVICE_AUDITS",
     "DEVICES",
+    "DeviceConnectionChange",
+    "DeviceLastSeen",
     "DeviceName",
     "DevicePresenceServices",
     "DeviceStatusEvent",

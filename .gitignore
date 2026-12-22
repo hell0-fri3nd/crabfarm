@@ -58,3 +58,12 @@
 /api/app/devices/feeding/router/__pycache__
 /api/app/devices/feeding/schemas/__pycache__
 /api/app/devices/feeding/services/__pycache__
+/api/app/infrastructure/ai/__pycache__
+/api/tests/__pycache__
+/api/app/assistant/__pycache__
+/api/app/assistant/chat/__pycache__
+/api/app/assistant/chat/graph/__pycache__
+/api/app/assistant/chat/graph/nodes/__pycache__
+/api/app/assistant/chat/graph/prompts/__pycache__
+/api/app/assistant/chat/graph/tools/__pycache__
+/api/.pytest_cache

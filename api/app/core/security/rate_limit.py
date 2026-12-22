@@ -26,15 +26,20 @@ class RateLimit:
         scope: str,
         limit: int = settings.auth_rate_limit,
         window_seconds: int = settings.auth_rate_limit_window_seconds,
+        detail: str = "Too many attempts. Wait a minute and try again.",
     ):
         self.scope = scope
+        self.detail = detail
         self.limit = limit
         self.window_seconds = window_seconds
         self._hits: defaultdict[str, deque[float]] = defaultdict(deque)
         self._lock = Lock()
 
     def __call__(self, request: Request) -> None:
-        key = client_ip(request) or "unknown"
+        self.hit(client_ip(request) or "unknown")
+
+    def hit(self, key: str) -> None:
+        """Counts one attempt for `key`, or raises 429 once the window is full."""
         now = time.monotonic()
 
         with self._lock:
@@ -46,7 +51,7 @@ class RateLimit:
                 retry_after = math.ceil(hits[0] + self.window_seconds - now)
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail="Too many attempts. Wait a minute and try again.",
+                    detail=self.detail,
                     headers={"Retry-After": str(max(retry_after, 1))},
                 )
             hits.append(now)

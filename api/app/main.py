@@ -19,6 +19,11 @@ from app.infrastructure.messaging import (
     RabbitClient, 
     SYSTEM_EVENTS
 )
+from app.infrastructure.ai import (
+    AssistantUnavailable,
+    ThreadMemory,
+    get_chat_model,
+)
 from app.infrastructure.streaming import StreamHub
 from app.infrastructure.vision import YoloDetector
 
@@ -29,6 +34,10 @@ from app.crab_management.logs import ModelStatusWatcher
 from app.audit import ROUTERS as AUDIT_ROUTERS
 from app.artificial_intelligence import ROUTERS as AI_ROUTERS
 from app.devices import ROUTERS as DEVICES_ROUTERS
+from app.devices.registry import DeviceLastSeen
+from app.devices.water_sensors import LatestWaterReading
+from app.assistant import ROUTERS as ASSISTANT_ROUTERS
+from app.assistant.chat import FarmSnapshots, build_graph
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +45,7 @@ logger = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     broker = RabbitClient()
-    app.state.broker = app.state.hub = None
+    app.state.broker = app.state.hub = app.state.latest_water = app.state.device_last_seen = None
     watcher: ModelStatusWatcher | None = None
     if settings.rabbitmq_enabled:
         try:
@@ -50,6 +59,10 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.broker, app.state.hub = broker, hub
             watcher = ModelStatusWatcher(broker)
             watcher.start()
+            app.state.latest_water = LatestWaterReading(hub)
+            app.state.latest_water.start()
+            app.state.device_last_seen = DeviceLastSeen(hub)
+            app.state.device_last_seen.start()
         except (AMQPError, OSError):
             # Auth and CRUD keep working without the broker; stream endpoints answer 503 until a restart
             logger.exception("RabbitMQ unreachable at startup; live streams are disabled")
@@ -62,9 +75,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         # Missing weights or a failed download: everything else keeps working; detection sockets close with 1013
         logger.exception("YOLO model %s failed to load; live detection is disabled", detector.name)
 
+    app.state.assistant_memory = ThreadMemory()
+    app.state.assistant_snapshots = FarmSnapshots(app.state.latest_water)
+    app.state.assistant_graph = None
+    try:
+        get_chat_model("agent")
+        app.state.assistant_graph = build_graph(app.state.assistant_memory.checkpointer)
+    except AssistantUnavailable:
+        logger.warning("DEEPINFRA_API_KEY is not set; /assistant/chat answers 503 until it is")
+
     yield
 
     detector.close()
+    if app.state.device_last_seen is not None:
+        await app.state.device_last_seen.stop()
+    if app.state.latest_water is not None:
+        await app.state.latest_water.stop()
     if watcher is not None:
         await watcher.stop()
     if app.state.hub is not None:
@@ -114,6 +140,7 @@ This API provides endpoints for interacting with the Crabfarm backend.
         *SYSTEM_ROUTERS,
         *AI_ROUTERS,
         *DEVICES_ROUTERS,
+        *ASSISTANT_ROUTERS,
     ):
         app.include_router(router, prefix=settings.api_prefix)
 

@@ -16,6 +16,10 @@ from .schemas import (
 
 logger = logging.getLogger(__name__)
 
+SOURCE_HEADER = "x-crabfarm-source"
+# What the web may claim an action came from; anything else is left out of the row
+KNOWN_SOURCES = frozenset({"assistant"})
+
 
 DEFAULT_SEVERITY = {
     Outcome.SUCCESS: Severity.INFO,
@@ -194,7 +198,10 @@ class AuditServices:
         except ValueError:
             request_id = uuid4()
 
+        source = headers.get(SOURCE_HEADER, "").strip().lower()
+
         return {
+            "source": source if source in KNOWN_SOURCES else None,
             "source_ip": source_ip,
             "user_agent": headers.get("user-agent"),
             "http_method": request.method,

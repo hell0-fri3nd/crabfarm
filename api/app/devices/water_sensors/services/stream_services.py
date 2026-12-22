@@ -24,7 +24,7 @@ class WaterSensorStreamServices:
         self.hub = hub
 
     @staticmethod
-    def __to_reading(message: HubMessage) -> WaterSensorReadingEvent | None:
+    def to_reading(message: HubMessage) -> WaterSensorReadingEvent | None:
         if message.routing_key != CRAB_SENSORS:
             return None
         try:
@@ -46,7 +46,7 @@ class WaterSensorStreamServices:
 
     @classmethod
     def __to_frame(cls, message: HubMessage) -> str | None:
-        reading = cls.__to_reading(message)
+        reading = cls.to_reading(message)
         return None if reading is None else format_event(WATER_SENSOR_READING_EVENT, reading.model_dump_json())
 
     async def stream(self, request: Request, until: datetime | None) -> AsyncIterator[str]:

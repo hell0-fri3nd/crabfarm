@@ -9,11 +9,14 @@ from .schemas import (
     CreateForecastRequest,
     ForecastResult,
     GrowthDay,
+    ListLogsQuery,
+    ModelStatus,
     PredictedDay,
 )
 from .services import (
     ForecastServices,
     LogServices,
+    ModelStatusServices,
     ModelStatusWatcher,
     ModelTrainingServices,
 )
@@ -28,6 +31,9 @@ __all__ = [
     "CreateForecastRequest",
     "ForecastResult",
     "GrowthDay",
+    "ListLogsQuery",
+    "ModelStatus",
+    "ModelStatusServices",
     "ModelStatusWatcher",
     "PredictedDay",
     "ForecastServices",

@@ -83,6 +83,7 @@ class AuditEventRead(BaseModel):
     user_agent: str | None
     http_method: str | None
     http_path: str | None
+    source: str | None
     action: str
     target_type: str | None
     target_id: UUID | None

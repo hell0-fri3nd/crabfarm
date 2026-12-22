@@ -181,7 +181,18 @@ For device commands and forecast runs.
 | Errors | Before streaming: normal `401`/`403`/`404` JSON. After: `event: error`, then close. |
 | Lifetime | Ends at the access token's expiry |
 
-`POST /assistant/chat` replies with SSE: `thread` (first, `{thread_id}`), `token` (`{content}`), `done`, `error`.
+`POST /assistant/chat` replies with SSE, one `*Event` schema each, `null` fields left out:
+
+| Event | Data |
+|---|---|
+| `thread` | `{thread_id}`, always first |
+| `tool` | `{name, label}`: a read tool started; `label` names the source for the user ("Water sensors · now"). A briefing sends one for its snapshot ("Water, crab logs and forecast") |
+| `token` | `{content}`: answer text (Markdown) |
+| `chart` | `{id, kind: series \| meters, view: chart \| table, title, table: {columns[], rows[][], note?}}` plus `panels[]` (series: `{mark: line \| bar, title, summary, unit, labels[], series[{name, style: solid \| dashed, values[] (null = no value)}], band? {min, max}, statuses?[]}`) or `meters[]` (meters: `{sensor, value, status, warning[], danger[], normal_min, normal_max, normal_range}`). Data a read tool loaded, sent before the answer's text; `view` is `table` only when the user asked for a table |
+| `proposal` | `{id, kind: feed \| schedule_switch \| cage_switch, title, detail, confirm_title, confirm_body, confirm_label, pending_label, success_title}` plus `cage_ids` + `cage_names` (feed), `schedule_id` + `is_enabled` (schedule_switch) or `cage_id` + `is_enabled` (cage_switch) |
+| `suggestions` | `{questions[1–3]}`: follow-up questions |
+| `done` | `{}` |
+| `error` | `{detail}`: a plain sentence (model failed, too many steps, the farm's data couldn't be read, nothing was written); the stream ends. Provider text is logged, never sent |
 
 ## 10a. WebSocket (live detection only)
 
@@ -299,7 +310,7 @@ Role aliases (`app.core`):
 
 | Method | Path | Success | Notable errors |
 |---|---|---|---|
-| GET | `/audit-events` (size **7**; `?mine=&actor_id=&actor_role=&action=&resource=&outcome=&severity=&target_type=&from=&to=&q=&sort=`; `action`, `resource`, `outcome`, `severity` repeatable; `resource` = the action's first segment (`log` matches `log.list`, `log.create`); `q` searches actor email, action, target label, path, reason; `sort` ∈ `±occurred_at`, `±action`, `±actor_email`, `±outcome`, default `-occurred_at`; audited `audit.list`) | 200 `AUDIT_EVENTS_LISTED` (page of `AuditEventRead`: every column except `session_hash`) | 403 `others_activity_forbidden` (`actor_id`): `STAFF` asked for another user; 422 bad filter, `from ≥ to`, or `mine` with `actor_id` |
+| GET | `/audit-events` (size **7**; `?mine=&actor_id=&actor_role=&action=&resource=&outcome=&severity=&target_type=&from=&to=&q=&sort=`; `action`, `resource`, `outcome`, `severity` repeatable; `resource` = the action's first segment (`log` matches `log.list`, `log.create`); `q` searches actor email, action, target label, path, reason; `sort` ∈ `±occurred_at`, `±action`, `±actor_email`, `±outcome`, default `-occurred_at`; audited `audit.list`) | 200 `AUDIT_EVENTS_LISTED` (page of `AuditEventRead`, incl. `source`: `assistant` when the action was confirmed from an assistant card, else `null`) | 403 `others_activity_forbidden` (`actor_id`): `STAFF` asked for another user; 422 bad filter, `from ≥ to`, or `mine` with `actor_id` |
 
 `STAFF` always gets only their own events (the service forces `actor_id`). `ADMIN` and `DEVELOPER` get everyone's; `mine=true` narrows to their own. `/auth/me/activity` stays as the profile's short "recent activity" card.
 
@@ -315,4 +326,4 @@ Role aliases (`app.core`):
 
 | Method | Path | Success | Notable errors |
 |---|---|---|---|
-| POST | `/assistant/chat` (`ChatRequest`: `message` length-limited, `thread_id: UUID \| None`) | 200 SSE (temporary, no history) | 403 thread belongs to another user, 429, 502 DeepInfra, 503 |
+| POST | `/assistant/chat` (`AnyRole`; `ChatRequest`: `kind: question \| briefing` (default `question`), `message` 1–2000 chars (required for a question, not allowed for a briefing), `thread_id: UUID \| None`) | 200 SSE (§10; temporary, no history). A `briefing` answers with today's recommendations from the water, the crab logs and the forecast. Another user's `thread_id` opens an empty conversation | 429 over 20 questions a minute per user (`Retry-After`), 503 no DeepInfra key (`Retry-After`). A model failure after the stream opened is an `error` event |

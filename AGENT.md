@@ -27,7 +27,7 @@ Rules:
 | File | What it decides |
 |---|---|
 | `context/01-project-overview.md` | Product overview (not configured yet) |
-| `api/context/01-architecture.md` | Modular monolith, domains/resources, layer rules, RabbitMQ/MQTT topology (incl. the feeder's plain-text command), SSE, live-detection WebSocket (YOLO in the API, ticket auth, ADR-0003), worker (forecasts, scheduled feeding), LangGraph assistant (DeepInfra, in-memory, no history) |
+| `api/context/01-architecture.md` | Modular monolith, domains/resources, layer rules, RabbitMQ/MQTT topology (incl. the feeder's plain-text command), SSE, live-detection WebSocket (YOLO in the API, ticket auth, ADR-0003), worker (forecasts, scheduled feeding), LangGraph assistant (one tool-calling agent on DeepInfra, an opening briefing and recommendations from one farm snapshot of water, crab logs and forecast, action cards the user confirms, data shown as charts built from what the tools read, in-memory, no history) |
 | `api/context/02-api-design.md` | REST resources, methods, status codes, `{success, message, code, details}` envelope, error shape, Pydantic validation, endpoint catalog |
 | `api/context/03-coding-rules.md` | Python style: file-first layers, class-based schemas/services/dependencies, naming, Pythonic sugar, dunders, comments |
 | `api/context/04-schema.md` + `schema.dbml` | Postgres schema-per-module, SQL naming, normalization, **no cross-module FKs**, known drift, migration rules |
@@ -46,7 +46,7 @@ crabfarm/
 ├── docker-compose.yml       # full stack: PostgreSQL 16, RabbitMQ 4 (management :15672, MQTT :1883 for ESP32, Prometheus :15692), migrate, api, worker, web, nginx
 ├── nginx/                   # nginx config: the public entry point, proxies to web only
 ├── api/                     # FastAPI backend + worker (Python ≥ 3.12, Poetry)
-│   ├── app/                 # domains: authentication, crab_management, audit, system, artificial_intelligence (vision), devices (scales, water_sensors, registry), worker, (assistant planned)
+│   ├── app/                 # domains: authentication, crab_management, audit, system, artificial_intelligence (vision), devices (scales, water_sensors, feeding, registry), assistant (chat), worker
 │   ├── migrations/          # Alembic
 │   └── context/             # backend context docs
 └── web/                     # Next.js frontend + BFF (being rewritten; old React Router app removed)
@@ -75,6 +75,7 @@ poetry run python -m app.worker   # 24/7 jobs: 30-minute water sensor logs, conn
 poetry run alembic revision --autogenerate -m "<verb> <what>"   # then review the file (api/context/04 §7)
 poetry run python -m ml.train_growth_model     # first growth model: trains and promotes without the gate
 poetry run python -m ml.retrain_growth_model   # gated retrain (schedule it weekly; ADR-0004)
+poetry run pytest                              # api/tests (the assistant; needs no DeepInfra key)
 ```
 
 Frontend commands will be added here once the Next.js app is scaffolded (lint + typecheck must pass, see `web/context/02-coding-rules.md` §4).

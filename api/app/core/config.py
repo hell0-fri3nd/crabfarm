@@ -126,6 +126,22 @@ class Settings(BaseSettings):
     # Longer than the Dashboard's 10 s, so a Wi-Fi blip doesn't fill the audit trail
     device_offline_seconds: float = Field(default=30, gt=0)
 
+    # Assistant LLM on DeepInfra's OpenAI-compatible endpoint; without a key /assistant/chat answers 503
+    deepinfra_api_key: str = ""
+    deepinfra_base_url: str = "https://api.deepinfra.com/v1/openai"
+    deepinfra_chat_model: str = "deepseek-ai/DeepSeek-V4.1-Flash-1214"
+    deepinfra_timeout_seconds: float = Field(default=60, gt=0)
+    assistant_rate_limit: int = Field(default=20, ge=1)
+    assistant_rate_limit_window_seconds: int = Field(default=60, ge=1)
+    # Older messages leave the model's view, so a long chat costs the same as a short one
+    assistant_history_messages: int = Field(default=30, ge=4)
+    assistant_thread_idle_minutes: int = Field(default=120, ge=1)
+    assistant_max_tool_rounds: int = Field(default=6, ge=1, le=20)
+    assistant_table_rows: int = Field(default=50, ge=1, le=100)
+    # How far back the farm snapshot looks for each crab's growth, and how long one snapshot is reused
+    assistant_growth_days: int = Field(default=14, ge=2, le=90)
+    assistant_snapshot_seconds: int = Field(default=60, ge=0)
+
     # Given to new and reset users; onboarding forces both to be changed on first sign-in
     default_user_password: str = Field(default="@HelloFriend1234", min_length=8, max_length=128)
     default_user_pin: str = Field(default="1234", pattern=r"^\d{4}$")
