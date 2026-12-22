@@ -32,10 +32,10 @@ const PortalLayout = ({ children }: LayoutProps<'/'>) => (
       <div className="relative isolate flex min-w-0 flex-1 flex-col">
         <CustomBubbles className="fixed" />
         <CustomTopBar />
-        <main id="content" tabIndex={-1} className="flex-1 px-4 pt-6 pb-28 outline-none sm:pt-8 md:px-8 md:pb-12">
+        <main id="content" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] flex-1 px-4 pt-6 pb-28 outline-none sm:pt-8 md:px-8 md:pb-12">
           {children}
         </main>
-        <CustomFooter variant="split" className="mb-20 md:mb-0 max-md:[body:has([data-fullscreen])_&]:hidden" />
+        <CustomFooter className="mb-20 md:mb-0 max-md:[body:has([data-fullscreen])_&]:hidden" />
         <Suspense fallback={<CustomTabBar alertCount={PREVIEW_HIGH_ALERT_COUNT} />}>
           <CustomPortalTabBar />
         </Suspense>

@@ -1,7 +1,6 @@
 import { Suspense } from 'react';
 import type { Metadata } from 'next';
 
-import CustomFooter from '@/components/custom/custom-footer';
 
 import CustomPinPanel from '../components/custom-pin-panel';
 import CustomPinSkeleton from '../components/custom-pin-skeleton';
@@ -19,7 +18,6 @@ const PinPage = ({ searchParams }: PinPageProps) => (
         <CustomPinPanel searchParams={searchParams} />
       </Suspense>
     </main>
-    <CustomFooter />
   </>
 );
 

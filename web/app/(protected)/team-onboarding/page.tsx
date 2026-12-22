@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
-import CustomFooter from '@/components/custom/custom-footer';
 import { Skeleton } from '@/components/ui/skeleton';
 import { getCurrentUser } from '@/lib/auth';
 
@@ -31,12 +30,14 @@ const OnboardingWizardSkeleton = () => (
 
 const TeamOnboardingPage = () => (
   <>
-    <main className="flex flex-1 justify-center px-4 py-12 md:pt-24">
+    <main className="flex flex-1 flex-col items-center gap-12 px-4 py-12 md:pt-24">
       <Suspense fallback={<OnboardingWizardSkeleton />}>
         <OnboardingWizard />
       </Suspense>
+      <p className="mt-auto text-center text-sm text-muted-foreground">
+        You&apos;ll come back here on your next sign-in until every step is done.
+      </p>
     </main>
-    <CustomFooter>You&apos;ll come back here on your next sign-in until every step is done.</CustomFooter>
   </>
 );
 

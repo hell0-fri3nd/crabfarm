@@ -4,7 +4,6 @@ import { ArrowLeft } from 'lucide-react';
 import type { Metadata } from 'next';
 
 import CustomAuthShell from '@/components/custom/custom-auth-shell';
-import CustomFooter from '@/components/custom/custom-footer';
 import CustomThemeToggle from '@/components/custom/custom-theme-toggle';
 import { Button } from '@/components/ui/button';
 
@@ -26,7 +25,6 @@ const NotFound = () => (
         </Button>
       </div>
     </main>
-    <CustomFooter />
   </CustomAuthShell>
 );
 
