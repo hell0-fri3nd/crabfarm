@@ -184,7 +184,7 @@ Every domain has `page.tsx` (plus `layout.tsx` if needed) and these folders:
 | Search / route params | `searchParamsSchema.parse(...)` in `page.tsx` |
 | Env vars | `lib/env.ts` parses at startup; code reads `env.*`, never `process.env` |
 
-- Every env value comes from the **repo-root `.env`** (real environment variables override it), shared with FastAPI and docker compose. No `web/.env*` files. Keys: `API_URL` (FastAPI origin, e.g. `http://localhost:8000`), `API_PREFIX`, optional `COOKIE_SECURE`, `COOKIE_PATH`, `ACCESS_COOKIE_SAMESITE`, `REFRESH_COOKIE_SAMESITE`, and the shared JWT expiry keys (§4).
+- Every env value comes from the **repo-root `.env`** (real environment variables override it), shared with FastAPI and docker compose. No `web/.env*` files. Keys: `API_URL` (FastAPI origin, e.g. `http://localhost:8000`), `API_PREFIX`, optional `WEB_ORIGIN` (its host goes into `allowedDevOrigins`, so `next dev` also answers on that LAN address), `COOKIE_SECURE`, `COOKIE_PATH`, `ACCESS_COOKIE_SAMESITE`, `REFRESH_COOKIE_SAMESITE`, and the shared JWT expiry keys (§4).
 - Schemas live in domain `types/` (global once shared); types come from them (`z.infer`). Never hand-write a duplicate interface.
 
 ## 7. State Ownership

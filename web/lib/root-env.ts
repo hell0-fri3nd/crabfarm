@@ -14,6 +14,7 @@ const envSchema = z
     API_URL: z.url().transform((url) => url.replace(/\/+$/, '')),
     API_PREFIX: z.string().startsWith('/').default('/api/v1'),
     NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+    WEB_ORIGIN: z.url().optional(),
     COOKIE_SECURE: z.stringbool().optional(),
     COOKIE_PATH: z.string().startsWith('/').default('/'),
     ACCESS_COOKIE_SAMESITE: sameSiteSchema.default('lax'),
